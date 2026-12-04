@@ -13,6 +13,7 @@ Dottie has no login of its own. It shows the account `gh` is signed in to.
 
 - It only reads. Everything is a GraphQL query to `https://api.github.com/graphql`; there is no mutation in the code, and a test checks that.
 - It gets the token by running `gh auth token` and keeps it in memory. The token is never written to disk or to a log.
+- By default it refreshes every 15 minutes, and when you come back to it after five minutes or more. One refresh is four requests and costs about 68 of the 5,000 rate-limit points GitHub gives an account per hour.
 - App Sandbox is off, because a sandboxed app can't run `gh`.
 
 ## What it keeps on this Mac
