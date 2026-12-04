@@ -1,6 +1,7 @@
 # Dottie
 
 A Mac app that shows what on GitHub is waiting on you: review requests, unanswered mentions, and your own pull requests that are ready to merge or need a fix. It lives in the menu bar and in one window.
+<img width="1013" height="672" alt="Snímek obrazovky 2026-12-04 v 20 31 58" src="https://github.com/user-attachments/assets/1a56734c-b477-4af3-8b38-be3dbbb8c007" />
 
 ## What it needs
 
