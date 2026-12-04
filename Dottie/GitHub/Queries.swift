@@ -127,7 +127,9 @@ nonisolated enum Queries {
     """
 
     /// Each repository is a field of its own in the releases query and brings up to twenty
-    /// pull requests with a hundred commits each, so the number stays small.
+    /// pull requests with a hundred commits each, so the number stays small. A commit's
+    /// `author` is read, not `authors(first:)`: GitHub counts that connection once per commit
+    /// against the rate limit, 122 points a refresh where this costs 2.
     static let releaseRepositoryLimit = 6
 
     /// Repository names travel as variables, never as part of the query text.
@@ -144,7 +146,7 @@ nonisolated enum Queries {
           headRefName
           baseRefName
           viewerLatestReview { state submittedAt }
-          commits(last: 100) { totalCount nodes { commit { authors(first: 2) { nodes { user { login } } } } } }
+          commits(last: 100) { totalCount nodes { commit { author { user { login } } } } }
         }
         fragment Branches on Repository {
           refs(refPrefix: "refs/heads/", query: $prefix, first: 10, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) {

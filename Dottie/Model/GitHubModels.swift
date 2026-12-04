@@ -150,7 +150,7 @@ nonisolated struct CommitAuthor: Codable, Sendable {
 nonisolated struct CommitRef: Codable, Sendable {
     var statusCheckRollup: StatusRollup?
     var committedDate: Date?
-    var authors: Connection<CommitAuthor>?
+    var author: CommitAuthor?
 }
 
 nonisolated struct CommitNode: Codable, Sendable {

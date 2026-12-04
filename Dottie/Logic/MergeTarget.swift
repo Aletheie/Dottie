@@ -102,9 +102,7 @@ nonisolated enum ReleaseFinder {
             return .nothing
         }
         let commits = pr.commits?.items ?? []
-        let mine = commits.contains { commit in
-            (commit.commit?.authors?.items ?? []).contains { Login.isSame($0.user?.login, as: me) }
-        }
+        let mine = commits.contains { Login.isSame($0.commit?.author?.user?.login, as: me) }
         if mine { return .needsReview }
         return (pr.commits?.totalCount ?? 0) > commits.count ? .unsure : .nothing
     }

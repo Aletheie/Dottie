@@ -126,7 +126,7 @@ enum Fixtures {
             id, number: number, author: author, head: "release/v2.8.0", base: "production", created: ago(hours: 3)
         )
         var commits = Connection(commitAuthors.map { login in
-            CommitNode(commit: CommitRef(authors: Connection([CommitAuthor(user: UserRef(login: login))])))
+            CommitNode(commit: CommitRef(author: CommitAuthor(user: UserRef(login: login))))
         })
         commits.totalCount = totalCommits ?? commitAuthors.count
         node.commits = commits

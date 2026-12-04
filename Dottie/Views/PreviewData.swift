@@ -170,7 +170,7 @@ enum PreviewData {
         release.headRefName = "release/2.8.1"
         release.createdAt = ago(hours: 2)
         release.commits = Connection([
-            CommitNode(commit: CommitRef(authors: Connection([CommitAuthor(user: UserRef(login: me))]))),
+            CommitNode(commit: CommitRef(author: CommitAuthor(user: UserRef(login: me)))),
         ])
         return [release]
     }()

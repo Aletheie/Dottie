@@ -122,9 +122,10 @@ struct ReleaseTests {
                "repository": {"nameWithOwner": "acme/app", "defaultBranchRef": {"name": "develop"}},
                "author": {"login": "release-bot"}, "reviewDecision": "REVIEW_REQUIRED",
                "headRefName": "release/v3.4.0", "baseRefName": "master", "viewerLatestReview": null,
-               "commits": {"totalCount": 2, "nodes": [
-                 {"commit": {"authors": {"nodes": [{"user": {"login": "bob"}}]}}},
-                 {"commit": {"authors": {"nodes": [{"user": null}, {"user": {"login": "anna-test"}}]}}}]}}]}},
+               "commits": {"totalCount": 3, "nodes": [
+                 {"commit": {"author": {"user": {"login": "bob"}}}},
+                 {"commit": {"author": {"user": null}}},
+                 {"commit": {"author": {"user": {"login": "anna-test"}}}}]}}]}},
             {"name": "feat/release/notes", "associatedPullRequests": {"nodes": [{"id": "X", "number": 1}]}},
             {"name": "release/v3.3.0", "associatedPullRequests": {"nodes": []}}
           ]}},
