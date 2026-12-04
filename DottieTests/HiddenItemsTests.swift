@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+@testable import Dottie
+
+@Suite("Hidden list upkeep")
+struct HiddenUpkeepTests {
+    private func pruned(
+        _ hidden: [String: Date],
+        board: Board,
+        scopeIsAll: Bool = true,
+        mentionsLoaded: Bool = true
+    ) -> [String: Date] {
+        HiddenItems.pruned(
+            hidden,
+            board: board,
+            scopeIsAll: scopeIsAll,
+            mentionsLoaded: mentionsLoaded,
+            followUpsLoaded: true
+        )
+    }
+
+    @Test func unchangedHiddenItemStaysHidden() throws {
+        let stamp = try #require(Fixtures.board().item(withID: "A")?.hideStamp)
+        let hidden = ["A": stamp]
+        let board = Fixtures.board(hidden: hidden)
+        #expect(pruned(hidden, board: board) == hidden)
+    }
+
+    @Test func changedItemIsForgotten() {
+        let hidden = ["A": Fixtures.ago(days: 30)]
+        let board = Fixtures.board(hidden: hidden)
+        #expect(pruned(hidden, board: board).isEmpty)
+        #expect(pruned(hidden, board: board, scopeIsAll: false).isEmpty)
+    }
+
+    @Test func itemThatLeftGitHubIsForgotten() {
+        let hidden = ["GONE": Fixtures.ago(days: 1)]
+        let board = Fixtures.board(hidden: hidden)
+        #expect(pruned(hidden, board: board).isEmpty)
+    }
+
+    @Test func limitedScopeKeepsWhatItCannotSee() {
+        let hidden = ["ELSEWHERE": Fixtures.ago(days: 1)]
+        let board = Fixtures.board(hidden: hidden)
+        #expect(pruned(hidden, board: board, scopeIsAll: false) == hidden)
+    }
+
+    @Test func failedMentionsRequestKeepsHiddenMentions() {
+        let hidden = ["X:mention": Fixtures.ago(days: 1), "GONE": Fixtures.ago(days: 1)]
+        let board = BoardBuilder.build(
+            board: Fixtures.boardData(),
+            mentions: MentionsResult(),
+            now: Fixtures.now,
+            hidden: hidden
+        )
+        #expect(pruned(hidden, board: board, mentionsLoaded: false) == ["X:mention": Fixtures.ago(days: 1)])
+    }
+
+    private let strays = [
+        "GONE": Fixtures.ago(days: 1),
+        "X:mention": Fixtures.ago(days: 1),
+        "Y:maybe": Fixtures.ago(days: 1),
+    ]
+
+    @Test func cutListKeepsWhatMayBeBeyondTheCut() {
+        var data = Fixtures.boardData()
+        data.mine?.issueCount = 55
+        let board = BoardBuilder.build(
+            board: data,
+            mentions: MentionsResult(),
+            followUps: Fixtures.followUps(),
+            now: Fixtures.now,
+            hidden: strays
+        )
+        #expect(pruned(strays, board: board) == ["GONE": Fixtures.ago(days: 1)])
+    }
+
+    @Test func cutMentionsAndGuessesKeepOnlyTheirOwnKind() {
+        var followUps = Fixtures.followUps()
+        followUps.reviewed?.issueCount = 80
+        let board = BoardBuilder.build(
+            board: Fixtures.boardData(),
+            mentions: MentionsResult(truncation: Truncation(shown: 20, total: 31)),
+            followUps: followUps,
+            now: Fixtures.now,
+            hidden: strays
+        )
+        #expect(board.section(.maybe).truncation != nil)
+        #expect(pruned(strays, board: board) == [
+            "X:mention": Fixtures.ago(days: 1),
+            "Y:maybe": Fixtures.ago(days: 1),
+        ])
+    }
+}
