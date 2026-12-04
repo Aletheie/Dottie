@@ -1,0 +1,20 @@
+import SwiftUI
+
+extension View {
+    func cardFace(radius: CGFloat = 14, isSelected: Bool = false, isHovered: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let edge = isSelected
+            ? AnyShapeStyle(Color.accentColor)
+            : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.17 : 0.07))
+
+        return background {
+            shape
+                .fill(Color.card)
+                .shadow(color: .black.opacity(0.05), radius: 3, y: 1)
+        }
+        .overlay {
+            shape.strokeBorder(edge, lineWidth: isSelected ? 2 : 1)
+        }
+        .contentShape(shape)
+    }
+}
