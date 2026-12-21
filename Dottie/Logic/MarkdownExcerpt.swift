@@ -4,6 +4,11 @@ nonisolated enum MarkdownExcerpt {
     private static let limit = 180
 
     static func make(_ body: String) -> String {
+        plain(body).shortened(to: limit)
+    }
+
+    /// The words of a body on one line, without code, images, quotations and markup.
+    static func plain(_ body: String) -> String {
         var text = body.replacingOccurrences(of: "\r\n", with: "\n")
 
         // A code fence or an HTML comment left open runs to the end of the body.
@@ -26,7 +31,7 @@ nonisolated enum MarkdownExcerpt {
         text = text.replacing(#/[*`]|~~/#, with: "")
         text = strippingEmphasisUnderscores(text)
 
-        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ").shortened(to: limit)
+        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// Underscores inside a word, as in `snake_case`, are not emphasis and stay.

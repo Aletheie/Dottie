@@ -116,18 +116,64 @@ nonisolated struct ActorRef: Codable, Sendable {
     }
 }
 
-/// A comment or a review reduced to who and when. The text of these is never fetched.
+/// A comment or a review reduced to who and when. Of a review's text only `note` is kept,
+/// made while decoding: the whole body goes no further, so it never reaches the cache.
 nonisolated struct ActivityNode: Codable, Sendable {
     var author: ActorRef?
     var createdAt: Date?
     var submittedAt: Date?
     var state: ReviewState?
+    var note: String?
 
     var time: Date? { submittedAt ?? createdAt }
+
+    private enum CodingKeys: String, CodingKey {
+        case author, createdAt, submittedAt, state, note, body
+    }
+
+    init(
+        author: ActorRef? = nil,
+        createdAt: Date? = nil,
+        submittedAt: Date? = nil,
+        state: ReviewState? = nil,
+        note: String? = nil
+    ) {
+        self.author = author
+        self.createdAt = createdAt
+        self.submittedAt = submittedAt
+        self.state = state
+        self.note = note
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        author = try container.decodeIfPresent(ActorRef.self, forKey: .author)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
+        submittedAt = try container.decodeIfPresent(Date.self, forKey: .submittedAt)
+        state = try container.decodeIfPresent(ReviewState.self, forKey: .state)
+        // GitHub sends `body`, the cache holds the `note` made from it.
+        if let kept = try container.decodeIfPresent(String.self, forKey: .note) {
+            note = kept
+        } else if author?.isBot != true, let body = try container.decodeIfPresent(String.self, forKey: .body) {
+            note = ReviewNote.excerpt(of: body, isApproval: state == .approved)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(author, forKey: .author)
+        try container.encodeIfPresent(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(submittedAt, forKey: .submittedAt)
+        try container.encodeIfPresent(state, forKey: .state)
+        try container.encodeIfPresent(note, forKey: .note)
+    }
 }
 
 nonisolated struct PullRequestStub: Codable, Sendable {
     var number: Int?
+    /// OPEN, MERGED or CLOSED, where the query asks for it.
+    var state: String?
+    var isDraft: Bool?
 }
 
 /// The branch a pull request merges into, with the open pull requests that come out of it.
@@ -147,10 +193,17 @@ nonisolated struct CommitAuthor: Codable, Sendable {
     var user: UserRef?
 }
 
+nonisolated struct ParentCount: Codable, Sendable {
+    var totalCount: Int?
+}
+
 nonisolated struct CommitRef: Codable, Sendable {
     var statusCheckRollup: StatusRollup?
     var committedDate: Date?
     var author: CommitAuthor?
+    var parents: ParentCount?
+
+    var isMerge: Bool { (parents?.totalCount ?? 1) > 1 }
 }
 
 nonisolated struct CommitNode: Codable, Sendable {
@@ -232,12 +285,20 @@ nonisolated struct PullRequestNode: Codable, Sendable, ListedNode {
     var baseRef: BaseRef?
     var mergeStateStatus: String?
     var isInMergeQueue: Bool?
-    /// The rest comes with the follow-ups query; `recentThreads` is its alias for `reviewThreads`.
+    /// The rest comes with the follow-ups query; `recentThreads` is its alias for `reviewThreads`
+    /// and `verdicts` the one for `latestOpinionatedReviews`, there with who, when and what they wrote.
     var assignees: Connection<UserRef>?
     var viewerLatestReview: ActivityNode?
     var latestReviews: Connection<ActivityNode>?
+    var verdicts: Connection<ActivityNode>?
     var comments: Connection<ActivityNode>?
     var recentThreads: Connection<ThreadNode>?
+
+    /// The newest commit that isn't a merge. Bringing a branch up to date changes nothing
+    /// a reviewer has to look at and answers nobody.
+    var lastChange: Date? {
+        (commits?.items ?? []).compactMap(\.commit).filter { !$0.isMerge }.compactMap(\.committedDate).max()
+    }
 }
 
 nonisolated struct IssueNode: Codable, Sendable, ListedNode {
@@ -252,6 +313,8 @@ nonisolated struct IssueNode: Codable, Sendable, ListedNode {
     var assignees: Connection<UserRef>?
     var labels: Connection<LabelRef>?
     var comments: Connection<ActivityNode>?
+    /// Alias for `closedByPullRequestsReferences`: the pull requests that will close the issue.
+    var pulls: Connection<PullRequestStub>?
 }
 
 nonisolated struct MentionNode: Codable, Sendable, ListedNode {

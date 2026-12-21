@@ -16,7 +16,7 @@ nonisolated enum Queries {
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
       reviewRequests(first: 10) { nodes { requestedReviewer { ... on User { login } ... on Team { name } } } }
       latestOpinionatedReviews(first: 10) { nodes { state } }
-      reviewThreads(first: 30) { nodes { isResolved } }
+      reviewThreads(last: 30) { nodes { isResolved } }
     }
     fragment Asked on PullRequest {
       timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) {
@@ -29,6 +29,7 @@ nonisolated enum Queries {
       author { login }
       assignees(first: 5) { nodes { login } }
       labels(first: 4) { nodes { name } }
+      pulls: closedByPullRequestsReferences(first: 3, includeClosedPrs: false) { nodes { number state isDraft } }
     }
     query Board($direct: String!, $anyone: String!, $mine: String!, $assigned: String!, $created: String!) {
       viewer { login }
@@ -87,7 +88,7 @@ nonisolated enum Queries {
       reviewDecision
       assignees(first: 10) { nodes { login } }
       viewerLatestReview { state submittedAt }
-      commits(last: 1) { nodes { commit { committedDate } } }
+      commits(last: 10) { nodes { commit { committedDate parents { totalCount } } } }
       comments(last: 10) { nodes { createdAt author { __typename login } } }
       recentThreads: reviewThreads(last: 30) {
         nodes {
@@ -100,9 +101,11 @@ nonisolated enum Queries {
     fragment Mine on PullRequest {
       id
       repository { nameWithOwner }
-      commits(last: 1) { nodes { commit { committedDate } } }
-      latestReviews(first: 10) { nodes { state submittedAt author { __typename login } } }
-      comments(last: 10) { nodes { createdAt author { __typename login } } }
+      viewerLatestReview { submittedAt }
+      commits(last: 10) { nodes { commit { committedDate parents { totalCount } } } }
+      verdicts: latestOpinionatedReviews(first: 10) { nodes { state submittedAt author { __typename login } body } }
+      latestReviews(first: 10) { nodes { state submittedAt author { __typename login } body } }
+      comments(last: 10) { nodes { createdAt author { __typename login } body } }
       recentThreads: reviewThreads(last: 30) {
         nodes { isResolved latest: comments(last: 1) { nodes { createdAt author { __typename login } } } }
       }
