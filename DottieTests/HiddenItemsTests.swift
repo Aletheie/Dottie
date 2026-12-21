@@ -2,6 +2,44 @@ import Foundation
 import Testing
 @testable import Dottie
 
+@Suite("Hidden items")
+struct HiddenItemTests {
+    @Test func hiddenItemLeavesListsRankingAndCounts() throws {
+        let visible = Fixtures.board()
+        let stamp = try #require(visible.item(withID: "A")?.hideStamp)
+        let board = Fixtures.board(hideStamps: ["A": stamp])
+
+        #expect(board.item(withID: "A") == nil)
+        #expect(board.waitingCount == visible.waitingCount - 1)
+        #expect(board.picks.map(\.item.id) == ["M2", "M1", "M3", "M4", "T1:mention"])
+        #expect(board.hiddenIDs == ["A"])
+        #expect(board.hiddenCount == 1)
+    }
+
+    @Test func hiddenItemComesBackWhenItChanges() {
+        let board = Fixtures.board(hideStamps: ["A": Fixtures.ago(days: 30)])
+        #expect(board.item(withID: "A") != nil)
+        #expect(board.hiddenIDs.isEmpty)
+    }
+
+    @Test func hidingAMentionKeepsTheSamePullRequestElsewhere() throws {
+        // T6 is a pull request of mine that also carries an unanswered mention.
+        let own = Fixtures.pr("T6", number: 55, decision: .approved, checks: "SUCCESS")
+        let data = Fixtures.boardData(mine: [own])
+        let visible = BoardBuilder.build(board: data, mentions: Fixtures.mentionsData(), now: Fixtures.now)
+        let stamp = try #require(visible.item(withID: "T6:mention")?.hideStamp)
+
+        let board = BoardBuilder.build(
+            board: data,
+            mentions: Fixtures.mentionsData(),
+            now: Fixtures.now,
+            hideStamps: ["T6:mention": stamp]
+        )
+        #expect(board.item(withID: "T6:mention") == nil)
+        #expect(board.item(withID: "T6")?.kind == .ready)
+    }
+}
+
 @Suite("Hidden list upkeep")
 struct HiddenUpkeepTests {
     private func pruned(

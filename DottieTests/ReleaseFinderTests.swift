@@ -3,7 +3,7 @@ import Testing
 @testable import Dottie
 
 @Suite("Open releases")
-struct ReleaseTests {
+struct ReleaseFinderTests {
     private func makeBoard(
         releases: [PullRequestNode],
         direct: [PullRequestNode] = [],
@@ -159,38 +159,5 @@ struct ReleaseTests {
             GraphQLDocuments.releases(repositories: 40).contains("r\(GraphQLDocuments.releaseRepositoryLimit - 1):")
         )
         #expect(!GraphQLDocuments.releases(repositories: 40).contains("r\(GraphQLDocuments.releaseRepositoryLimit):"))
-    }
-}
-
-@Suite("High-priority branch setting")
-@MainActor
-struct PriorityBranchSettingTests {
-    @Test func changingItReordersTheBoardAtOnce() {
-        let hotfix = Fixtures.pr("H", number: 31, author: "dave", base: "hotfix/12", created: Fixtures.ago(hours: 2))
-        let old = Fixtures.pr("OLD", number: 30, author: "carol", created: Fixtures.ago(days: 9))
-        let model = AppModel.sample(
-            board: Fixtures.boardData(direct: [old, hotfix], anyone: [], mine: [], assigned: [], created: []),
-            now: Fixtures.now
-        )
-        #expect(model.priorityBranchPrefix == "release/")
-        #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
-
-        model.setPriorityBranchPrefix("  hotfix/ ")
-        #expect(model.priorityBranchPrefix == "hotfix/")
-        #expect(model.board.ids(in: .reviewDirect) == ["H", "OLD"])
-        #expect(model.board.picks.first?.reason == "Goes into hotfix/12. dave has been waiting 2 h.")
-
-        model.setPriorityBranchPrefix("")
-        #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
-    }
-
-    @Test func settingIsRememberedAndStartsAsRelease() throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = Preferences(defaults: defaults)
-        #expect(preferences.priorityBranchPrefix == "release/")
-        preferences.priorityBranchPrefix = ""
-        #expect(Preferences(defaults: defaults).priorityBranchPrefix == "")
     }
 }

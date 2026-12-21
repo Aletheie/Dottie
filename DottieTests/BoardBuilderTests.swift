@@ -281,40 +281,42 @@ struct RankingTests {
     }
 }
 
-@Suite("Hidden items")
-struct HiddenItemTests {
-    @Test func hiddenItemLeavesListsRankingAndCounts() throws {
-        let visible = Fixtures.board()
-        let stamp = try #require(visible.item(withID: "A")?.hideStamp)
-        let board = Fixtures.board(hideStamps: ["A": stamp])
-
-        #expect(board.item(withID: "A") == nil)
-        #expect(board.waitingCount == visible.waitingCount - 1)
-        #expect(board.picks.map(\.item.id) == ["M2", "M1", "M3", "M4", "T1:mention"])
-        #expect(board.hiddenIDs == ["A"])
-        #expect(board.hiddenCount == 1)
+@Suite("Issues and their pull requests")
+struct IssuePullTests {
+    private func open(_ number: Int, draft: Bool = false) -> PullRequestStub {
+        PullRequestStub(number: number, state: "OPEN", isDraft: draft)
     }
 
-    @Test func hiddenItemComesBackWhenItChanges() {
-        let board = Fixtures.board(hideStamps: ["A": Fixtures.ago(days: 30)])
-        #expect(board.item(withID: "A") != nil)
-        #expect(board.hiddenIDs.isEmpty)
+    private func issues() -> [IssueNode] {
+        [
+            Fixtures.issue("Open", number: 60, assignees: [Fixtures.me], labels: ["bug"], pulls: [
+                PullRequestStub(number: 7, state: "MERGED"), open(8),
+            ]),
+            Fixtures.issue("Draft", number: 61, assignees: [Fixtures.me], pulls: [open(9, draft: true)]),
+            Fixtures.issue("Merged", number: 62, assignees: [Fixtures.me], pulls: [PullRequestStub(number: 5, state: "MERGED")]),
+            Fixtures.issue("Free", number: 63, assignees: [Fixtures.me]),
+        ]
     }
 
-    @Test func hidingAMentionKeepsTheSamePullRequestElsewhere() throws {
-        // T6 is a pull request of mine that also carries an unanswered mention.
-        let own = Fixtures.pr("T6", number: 55, decision: .approved, checks: "SUCCESS")
-        let data = Fixtures.boardData(mine: [own])
-        let visible = BoardBuilder.build(board: data, mentions: Fixtures.mentionsData(), now: Fixtures.now)
-        let stamp = try #require(visible.item(withID: "T6:mention")?.hideStamp)
-
+    @Test func issueSaysWhichPullRequestWillCloseIt() {
         let board = BoardBuilder.build(
-            board: data,
-            mentions: Fixtures.mentionsData(),
-            now: Fixtures.now,
-            hideStamps: ["T6:mention": stamp]
+            board: Fixtures.boardData(assigned: issues(), created: []),
+            mentions: nil,
+            now: Fixtures.now
         )
-        #expect(board.item(withID: "T6:mention") == nil)
-        #expect(board.item(withID: "T6")?.kind == .ready)
+        #expect(board.item(withID: "Open")?.labelTexts == ["in PR #8", "bug"])
+        #expect(board.item(withID: "Draft")?.labelTexts == ["draft PR #9"])
+        #expect(board.item(withID: "Merged")?.labelTexts == ["PR #5 merged"])
+        #expect(board.item(withID: "Free")?.labelTexts == [])
+        #expect(board.items(in: .assigned).filter(\.isInProgress).map(\.id) == ["Open", "Draft"])
+    }
+
+    @Test func issuesAlreadyInAPullRequestAreNotSuggested() {
+        let board = BoardBuilder.build(
+            board: Fixtures.boardData(direct: [], anyone: [], mine: [], assigned: issues(), created: []),
+            mentions: nil,
+            now: Fixtures.now
+        )
+        #expect(board.picks.map(\.item.id) == ["Merged", "Free"])
     }
 }

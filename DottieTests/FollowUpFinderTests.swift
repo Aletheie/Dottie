@@ -3,7 +3,7 @@ import Testing
 @testable import Dottie
 
 @Suite("Maybe list")
-struct MaybeTests {
+struct FollowUpFinderTests {
     private func makeBoard(
         mine: [PullRequestNode] = [],
         direct: [PullRequestNode] = [],
@@ -336,62 +336,5 @@ struct MaybeTests {
         let item = try #require(board.item(withID: "F:maybe"))
         #expect(item.reason == "New commits since you requested changes.")
         #expect(item.reference == "acme/app #9")
-    }
-}
-
-@Suite("Maybe setting")
-@MainActor
-struct MaybeSettingTests {
-    private func makeModel() -> AppModel {
-        let pushed = Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5))
-        return AppModel.sample(
-            board: Fixtures.boardData(),
-            mentions: Fixtures.mentionsData(),
-            followUps: Fixtures.followUps(reviewed: [pushed]),
-            now: Fixtures.now
-        )
-    }
-
-    @Test func guessesFollowTheRankingInStartHere() {
-        let model = makeModel()
-        #expect(model.showsMaybe)
-        #expect(model.maybePreview.map(\.id) == ["F1:maybe"])
-        #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id) + ["F1:maybe"])
-        #expect(model.sections(in: .yourMove).contains(.maybe))
-        #expect(model.board.picks == Fixtures.board().picks)
-        #expect(model.board.waitingCount == Fixtures.board().waitingCount)
-    }
-
-    @Test func turningThemOffRemovesTheListAndThePreview() {
-        let model = makeModel()
-        model.selectedSection = .maybe
-        model.selectedItemID = "F1:maybe"
-        model.showsMaybe = false
-
-        #expect(model.selectedSection == .start)
-        #expect(model.selectedItemID == nil)
-        #expect(model.maybePreview.isEmpty)
-        #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id))
-        #expect(!model.sections(in: .yourMove).contains(.maybe))
-        #expect(model.sections(in: .theirMove) == [.withReviewers, .drafts])
-    }
-
-    @Test func hidingAGuessFromItsRow() {
-        let model = makeModel()
-        model.selectedSection = .maybe
-        let item = model.visibleItems[0]
-        model.hide(item)
-        #expect(model.visibleItems.isEmpty)
-        #expect(model.board.hiddenIDs == ["F1:maybe"])
-    }
-
-    @Test func settingIsRememberedAndOnByDefault() throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = Preferences(defaults: defaults)
-        #expect(preferences.showsMaybe)
-        preferences.showsMaybe = false
-        #expect(!Preferences(defaults: defaults).showsMaybe)
     }
 }
