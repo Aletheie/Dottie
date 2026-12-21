@@ -73,6 +73,7 @@ struct PreferencesTests {
             #expect(preferences.notificationsEnabled)
             #expect(preferences.scope.isAll)
             #expect(preferences.hidden.isEmpty)
+            #expect(preferences.twoApprovals.isEmpty)
         }
     }
 
