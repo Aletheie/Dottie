@@ -52,10 +52,10 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         case .start, .drafts, .assigned: nil
         case .reviewDirect: "Someone asked you directly, or an open release has your changes in it. Release branches first, then the longest wait."
         case .mentions: "Someone mentioned you and you haven't commented, reviewed or reacted since."
-        case .ready: "Your PRs with an approval, no failing checks and no conflicts. A stacked PR waits for the one it builds on."
-        case .fix: "Changes requested, failing checks or conflicts."
+        case .ready: "Approved, with no failing checks, no conflicts and no review comments left to answer. A stacked PR waits for the one it builds on. Right-click one to hold it back for a second approval."
+        case .fix: "Changes requested, failing checks, conflicts, or review comments you haven't answered."
         case .reviewTeam: "The request went to a team you're on. Anyone on it can take it."
-        case .maybe: "Dottie isn't sure about these: someone did something after your review or comment. Hide the ones that don't need you."
+        case .maybe: "Dottie isn't sure about these: an approval that came with a note, or something that happened after your review or comment. Hide the ones that don't need you."
         case .waiting: "Waiting for a review or for checks to finish. Longest idle on top."
         case .created: "Not counting the ones also assigned to you."
         }
@@ -133,7 +133,9 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     var labels: [ItemLabel] = []
     var isLate = false
     var isDraft = false
-    /// What the newest unanswered mention says.
+    /// An issue with a pull request already open for it.
+    var isInProgress = false
+    /// Someone's words: the newest unanswered mention, or what a reviewer wrote.
     var quote: String?
     /// Why Dottie guesses that a "Maybe" item is waiting.
     var note: String?
@@ -142,6 +144,9 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     var carriesMyChanges = false
     /// Reviews and checks, where the query behind the item asks GitHub for them.
     var state: PRState?
+    var isPinned = false
+    /// Pinned, and only the pin keeps it in this list: GitHub's answers no longer put it here.
+    var isKept = false
 
     var reference: String { "\(repo) #\(number)" }
 
@@ -152,13 +157,22 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
 
     var isUncertain: Bool { kind == .maybe }
 
+    /// One of the user's own pull requests, in whichever of their lists it sits.
+    var isOwnPull: Bool {
+        state != nil && [.ready, .fix, .waiting, .drafts].contains(kind)
+    }
+
+    var waitsForTwoApprovals: Bool { (state?.approvalsWanted ?? 1) > 1 }
+
     /// The value stored when the item is hidden; the item reappears when it changes.
     var hideStamp: Date { updatedAt ?? .distantPast }
 
     func waitingText(now: Date) -> String {
+        if isKept { return "pinned" }
         let age = Age.text(from: since, to: now)
         switch kind {
         case .reviewDirect, .reviewTeam, .mentions: return "waiting \(age)"
+        case .fix where state?.needsOnlyAnswers == true: return "waiting \(age)"
         case .waiting: return "idle \(age)"
         default: return age
         }
@@ -243,9 +257,15 @@ nonisolated struct Board: Hashable, Sendable {
         allItems.first { $0.id == id }
     }
 
+    /// The repository most of the board is about, which is where a bare "#123" in a note most likely points.
+    var commonRepository: String? {
+        let counts = Dictionary(allItems.map { ($0.repo, 1) }, uniquingKeysWith: +)
+        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+    }
+
     /// A stacked pull request that waits for another one isn't counted until its turn comes.
     func countedItems(in kind: SectionKind) -> [BoardItem] {
-        items(in: kind).filter { !$0.isQueued }
+        items(in: kind).filter { !$0.isQueued && !$0.isKept }
     }
 
     func count(for kind: SectionKind) -> Int {
