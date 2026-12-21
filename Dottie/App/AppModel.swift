@@ -716,13 +716,6 @@ final class AppModel {
     }
 }
 
-nonisolated struct RankedPick: Identifiable, Hashable, Sendable {
-    var rank: Int
-    var pick: Pick
-
-    var id: String { pick.id }
-}
-
 // MARK: - Previews and tests
 
 #if DEBUG
