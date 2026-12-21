@@ -3,7 +3,13 @@ import Observation
 
 @Observable
 final class AppModel {
-    static let shared = AppModel()
+    static let shared: AppModel = {
+        #if DEBUG
+        // Launched with -demo, the app shows the preview data and never talks to GitHub.
+        if ProcessInfo.processInfo.arguments.contains("-demo") { return PreviewData.model() }
+        #endif
+        return AppModel()
+    }()
 
     // MARK: State the views read
 
@@ -20,6 +26,8 @@ final class AppModel {
     private(set) var launchAtLogin = false
     private(set) var loginItemMessage: String?
     private(set) var notificationsDenied = false
+    private(set) var tasks: [NoteTask] = []
+    private(set) var pins: [Pin] = []
 
     var selection = SectionKind.start {
         didSet {
@@ -105,6 +113,25 @@ final class AppModel {
         }
     }
 
+    var showsNotes: Bool {
+        didSet {
+            guard showsNotes != oldValue else { return }
+            preferences?.showsNotes = showsNotes
+        }
+    }
+
+    /// "owner/name" for a bare "#123" in a note. Empty leaves the choice to the board.
+    private(set) var notesRepository: String {
+        didSet {
+            guard notesRepository != oldValue else { return }
+            preferences?.notesRepository = notesRepository
+        }
+    }
+
+    func setNotesRepository(_ text: String) {
+        notesRepository = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     // MARK: Internals
 
     @ObservationIgnored private let client: GitHubClient?
@@ -114,6 +141,7 @@ final class AppModel {
     @ObservationIgnored private var followUps: FollowUpsData?
     @ObservationIgnored private var releases: [PullRequestNode] = []
     @ObservationIgnored private var hidden: [String: Date] = [:]
+    @ObservationIgnored private var twoApprovals: Set<String> = []
     @ObservationIgnored private var lastAttempt: Date?
     /// Direct reviews and mentions seen by the previous refresh. Nil until the first one,
     /// which only sets the baseline.
@@ -129,6 +157,7 @@ final class AppModel {
         self.init(client: inert ? nil : GitHubClient(), preferences: inert ? nil : Preferences())
         guard !inert else { return }
         launchAtLogin = LoginItem.isEnabled
+        tasks = Notes.pruned(NotesFile.load(), now: clock())
         if let cache = BoardCache.load(), cache.scope == scope {
             boardData = cache.board
             mentions = cache.mentions
@@ -149,6 +178,10 @@ final class AppModel {
         showsMaybe = preferences?.showsMaybe ?? true
         priorityBranch = PriorityBranch.tidy(preferences?.priorityBranch ?? PriorityBranch.standard)
         hidden = preferences?.hidden ?? [:]
+        twoApprovals = preferences?.twoApprovals ?? []
+        pins = preferences?.pins ?? []
+        showsNotes = preferences?.showsNotes ?? false
+        notesRepository = preferences?.notesRepository ?? ""
     }
 
     // MARK: Lifecycle
@@ -161,6 +194,7 @@ final class AppModel {
             while true {
                 try? await Task.sleep(for: .seconds(60))
                 self?.rebuild()
+                self?.dropOldDoneTasks()
             }
         }
         // The launch refresh below covers the activation that follows right after launch.
@@ -289,6 +323,11 @@ final class AppModel {
             hidden = kept
             preferences?.hidden = kept
         }
+        let stillOpen = TwoApprovals.pruned(twoApprovals, board: fetched.data, scopeIsAll: scope.isAll)
+        if stillOpen != twoApprovals {
+            twoApprovals = stillOpen
+            preferences?.twoApprovals = stillOpen
+        }
 
         BoardCache.save(CachedBoard(
             savedAt: clock(),
@@ -346,8 +385,12 @@ final class AppModel {
             followUps: followUps,
             releases: releases,
             priorityBranch: priorityBranch,
+            twoApprovals: twoApprovals,
             now: time,
-            hidden: hidden
+            hidden: hidden,
+            pins: pins.filter { pin in
+                scope.isAll || scope.owners.contains { Login.isSame($0.login, as: pin.owner) }
+            }
         )
         // Setting an equal board would still redraw every view that reads it.
         if built != board {
@@ -408,8 +451,13 @@ final class AppModel {
                 selectedItemID = rows.indices.contains(neighbour) ? rows[neighbour].id : nil
             }
         }
-        hidden[item.id] = item.hideStamp
-        preferences?.hidden = hidden
+        pins.removeAll { $0.isFor(item) }
+        preferences?.pins = pins
+        // Only the pin held a kept item on its list, so taking the pin away is all it needs.
+        if !item.isKept {
+            hidden[item.id] = item.hideStamp
+            preferences?.hidden = hidden
+        }
         rebuild()
     }
 
@@ -420,6 +468,100 @@ final class AppModel {
     func showHiddenItems() {
         hidden = [:]
         preferences?.hidden = hidden
+        rebuild()
+    }
+
+    // MARK: Pins
+
+    func isPinned(_ item: BoardItem) -> Bool {
+        pins.contains { $0.isFor(item) }
+    }
+
+    /// A pinned item goes to the top of its list and stays on it until it is unpinned,
+    /// whatever happens to it on GitHub.
+    func setPinned(_ pinned: Bool, for item: BoardItem) {
+        pins.removeAll { $0.isFor(item) }
+        if pinned { pins.append(Pin(item)) }
+        preferences?.pins = pins
+        rebuild()
+    }
+
+    func togglePinOfSelectedItem() {
+        if let selectedItem { setPinned(!isPinned(selectedItem), for: selectedItem) }
+    }
+
+    // MARK: Notes
+
+    var openTasks: [NoteTask] { tasks.filter { !$0.isDone } }
+
+    /// The most recently ticked first.
+    var doneTasks: [NoteTask] {
+        tasks.filter(\.isDone).sorted { ($0.doneAt ?? .distantPast) > ($1.doneAt ?? .distantPast) }
+    }
+
+    func addTasks(from text: String) {
+        let time = clock()
+        setTasks(tasks + Notes.tasks(in: text).map { NoteTask(text: $0, createdAt: time) })
+    }
+
+    func setDone(_ done: Bool, for task: NoteTask) {
+        change(task) { $0.doneAt = done ? clock() : nil }
+    }
+
+    /// An emptied note is deleted.
+    func setText(_ text: String, for task: NoteTask) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            delete(task)
+        } else {
+            change(task) { $0.text = text }
+        }
+    }
+
+    func delete(_ task: NoteTask) {
+        setTasks(tasks.filter { $0.id != task.id })
+    }
+
+    private func change(_ task: NoteTask, _ edit: (inout NoteTask) -> Void) {
+        var changed = tasks
+        guard let index = changed.firstIndex(where: { $0.id == task.id }) else { return }
+        edit(&changed[index])
+        setTasks(changed)
+    }
+
+    private func dropOldDoneTasks() {
+        setTasks(Notes.pruned(tasks, now: clock()))
+    }
+
+    private func setTasks(_ changed: [NoteTask]) {
+        guard changed != tasks else { return }
+        tasks = changed
+        if preferences != nil { NotesFile.save(changed) }
+    }
+
+    /// Where a mention of an issue or pull request in a note leads. Nil for a bare number
+    /// while no repository is set and the board is empty.
+    func link(repo: String?, number: Int) -> URL? {
+        guard let repo = repo ?? referenceRepository else { return nil }
+        let known = board.allItems.first { $0.number == number && $0.repo.caseInsensitiveCompare(repo) == .orderedSame }
+        return known?.url ?? NotePiece.link(repo: repo, number: number)
+    }
+
+    var referenceRepository: String? {
+        notesRepository.isEmpty ? board.commonRepository : notesRepository
+    }
+
+    // MARK: Approvals
+
+    /// Holds one of the user's pull requests back from "Ready to merge" until two people approved it.
+    func setWaitsForTwoApprovals(_ waits: Bool, for item: BoardItem) {
+        guard item.isOwnPull else { return }
+        if waits {
+            twoApprovals.insert(item.id)
+        } else {
+            twoApprovals.remove(item.id)
+        }
+        preferences?.twoApprovals = twoApprovals
         rebuild()
     }
 
@@ -581,6 +723,9 @@ extension AppModel {
         mentions: MentionsData? = nil,
         followUps: FollowUpsData? = nil,
         releases: [PullRequestNode] = [],
+        twoApprovals: Set<String> = [],
+        pins: [Pin] = [],
+        tasks: [NoteTask] = [],
         now: Date = .now,
         error: GitHubError? = nil,
         warnings: [String] = [],
@@ -593,6 +738,9 @@ extension AppModel {
         }
         model.followUps = followUps
         model.releases = releases
+        model.twoApprovals = twoApprovals
+        model.pins = pins
+        model.tasks = tasks
         model.lastUpdated = data == nil ? nil : now
         model.error = error
         model.warnings = warnings

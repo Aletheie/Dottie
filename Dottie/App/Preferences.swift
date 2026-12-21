@@ -28,6 +28,10 @@ nonisolated struct Preferences {
         static let hidden = "hiddenItems"
         static let showsMaybe = "showsMaybe"
         static let priorityBranch = "priorityBranch"
+        static let twoApprovals = "twoApprovals"
+        static let pins = "pins"
+        static let showsNotes = "showsNotes"
+        static let notesRepository = "notesRepository"
     }
 
     private let defaults: UserDefaults
@@ -63,6 +67,31 @@ nonisolated struct Preferences {
             return (try? JSONDecoder().decode(OwnerScope.self, from: data)) ?? .all
         }
         nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Key.scope) }
+    }
+
+    var pins: [Pin] {
+        get {
+            guard let data = defaults.data(forKey: Key.pins) else { return [] }
+            return (try? JSONDecoder().decode([Pin].self, from: data)) ?? []
+        }
+        nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Key.pins) }
+    }
+
+    var showsNotes: Bool {
+        get { defaults.bool(forKey: Key.showsNotes) }
+        nonmutating set { defaults.set(newValue, forKey: Key.showsNotes) }
+    }
+
+    /// "owner/name", where a bare "#123" in a note leads. Empty means the board's most common repository.
+    var notesRepository: String {
+        get { defaults.string(forKey: Key.notesRepository) ?? "" }
+        nonmutating set { defaults.set(newValue, forKey: Key.notesRepository) }
+    }
+
+    /// Ids of the user's pull requests that wait for a second approval.
+    var twoApprovals: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.twoApprovals) ?? []) }
+        nonmutating set { defaults.set(newValue.sorted(), forKey: Key.twoApprovals) }
     }
 
     /// Item id to the `updatedAt` the item had when it was hidden.
