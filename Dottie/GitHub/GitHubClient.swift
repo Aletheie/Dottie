@@ -80,13 +80,13 @@ nonisolated struct GitHubClient: Sendable {
         return try await send(Queries.releases(repositories: names.count), variables: variables)
     }
 
-    func owners() async throws(GitHubError) -> [ScopeOwner] {
+    func owners() async throws(GitHubError) -> [RepositoryOwner] {
         let fetched: Fetched<OwnersData> = try await send(Queries.owners, variables: [:])
         var owners = (fetched.data.viewer?.organizations?.items ?? []).compactMap { organization in
-            organization.login.map { ScopeOwner(login: $0, name: organization.name) }
+            organization.login.map { RepositoryOwner(login: $0, name: organization.name) }
         }
         if let login = fetched.data.viewer?.login {
-            owners.append(ScopeOwner(login: login, isPersonal: true))
+            owners.append(RepositoryOwner(login: login, isPersonal: true))
         }
         return owners
     }

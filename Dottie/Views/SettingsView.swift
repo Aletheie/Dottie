@@ -36,8 +36,8 @@ private struct GeneralSettings: View {
                     SettingsNote("Notifications for Dottie are turned off in System Settings.")
                 }
                 LaunchAtLoginToggle()
-                if let message = model.loginItemMessage {
-                    SettingsNote(message)
+                if let warning = model.loginItemWarning {
+                    SettingsNote(warning)
                 }
             }
         }
@@ -62,10 +62,10 @@ private struct ListSettings: View {
 
         Form {
             Section {
-                TextField("High-priority branch", text: $branchText, prompt: Text(PriorityBranch.standard))
+                TextField("High-priority branch", text: $branchText, prompt: Text(PriorityBranch.defaultPrefix))
                     .focused($branchFocused)
                     .autocorrectionDisabled()
-                    .onSubmit { model.setPriorityBranch(branchText) }
+                    .onSubmit { model.setPriorityBranchPrefix(branchText) }
             } footer: {
                 SettingsNote("The start of the branch name; whatever follows, like a version, is ignored. Pull requests into such a branch come first, and an open release with your changes in it is listed under Your reviews. Leave it empty to turn this off.")
             }
@@ -97,8 +97,8 @@ private struct ListSettings: View {
                 .pickerStyle(.radioGroup)
 
                 if limitsOwners {
-                    if let note = model.ownersNote {
-                        SettingsNote(note)
+                    if let warning = model.ownersWarning {
+                        SettingsNote(warning)
                     } else if model.owners.isEmpty {
                         SettingsNote(model.ownersLoaded ? "No organizations to choose from." : "Loading from GitHub")
                     }
@@ -122,20 +122,20 @@ private struct ListSettings: View {
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             limitsOwners = !model.scope.isAll
-            branchText = model.priorityBranch
+            branchText = model.priorityBranchPrefix
             notesRepositoryText = model.notesRepository
         }
         // A text field has no single moment of being done: the branch is also saved
         // when the field loses focus and when the pane closes.
         .onChange(of: branchFocused) {
-            if !branchFocused { model.setPriorityBranch(branchText) }
+            if !branchFocused { model.setPriorityBranchPrefix(branchText) }
         }
         .onChange(of: notesRepositoryFocused) {
             if !notesRepositoryFocused { model.setNotesRepository(notesRepositoryText) }
         }
         .onDisappear {
             model.setNotesRepository(notesRepositoryText)
-            model.setPriorityBranch(branchText)
+            model.setPriorityBranchPrefix(branchText)
         }
         .onChange(of: limitsOwners) {
             if !limitsOwners { model.scope = .all }
@@ -145,13 +145,13 @@ private struct ListSettings: View {
         }
     }
 
-    private func detail(for owner: ScopeOwner) -> String? {
+    private func detail(for owner: RepositoryOwner) -> String? {
         if owner.isPersonal { return "Your account" }
         guard let name = owner.name, !name.isEmpty, name != owner.login else { return nil }
         return name
     }
 
-    private func selected(_ owner: ScopeOwner) -> Binding<Bool> {
+    private func selected(_ owner: RepositoryOwner) -> Binding<Bool> {
         Binding {
             model.isSelected(owner)
         } set: { isOn in

@@ -39,7 +39,7 @@ struct AgeTests {
         #expect(item(.reviewDirect).waitingText(now: Fixtures.now) == "waiting 3 d")
         #expect(item(.reviewTeam).waitingText(now: Fixtures.now) == "waiting 3 d")
         #expect(item(.mentions).waitingText(now: Fixtures.now) == "waiting 3 d")
-        #expect(item(.waiting).waitingText(now: Fixtures.now) == "idle 3 d")
+        #expect(item(.withReviewers).waitingText(now: Fixtures.now) == "idle 3 d")
         #expect(item(.ready).waitingText(now: Fixtures.now) == "3 d")
         #expect(item(.assigned).waitingText(now: Fixtures.now) == "3 d")
     }
@@ -108,7 +108,7 @@ struct SearchQueryTests {
     }
 
     @Test func oneOrganizationAddsOneQualifierToEverySearch() {
-        let scope = OwnerScope(owners: [ScopeOwner(login: "acme")])
+        let scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
         let queries = SearchQueries(scope: scope)
         #expect(queries.mine == "is:open is:pr author:@me archived:false org:acme sort:updated-desc")
         let all = [
@@ -121,9 +121,9 @@ struct SearchQueryTests {
 
     @Test func personalAccountUsesTheUserQualifier() {
         let scope = OwnerScope(owners: [
-            ScopeOwner(login: "acme"),
-            ScopeOwner(login: "globex"),
-            ScopeOwner(login: "anna-test", isPersonal: true),
+            RepositoryOwner(login: "acme"),
+            RepositoryOwner(login: "globex"),
+            RepositoryOwner(login: "anna-test", isPersonal: true),
         ])
         #expect(SearchQueries(scope: scope).assigned
             == "is:open is:issue assignee:@me archived:false org:acme org:globex user:anna-test sort:updated-desc")
@@ -131,7 +131,7 @@ struct SearchQueryTests {
     }
 
     @Test func loginThatIsNotALoginIsRefused() {
-        let scope = OwnerScope(owners: [ScopeOwner(login: "acme is:closed"), ScopeOwner(login: "")])
+        let scope = OwnerScope(owners: [RepositoryOwner(login: "acme is:closed"), RepositoryOwner(login: "")])
         #expect(SearchQueries(scope: scope).mine == SearchQueries().mine)
     }
 }

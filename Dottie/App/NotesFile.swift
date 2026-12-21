@@ -9,13 +9,13 @@ nonisolated enum NotesFile {
             .appending(path: "notes.json", directoryHint: .notDirectory)
     }
 
-    static func load(from url: URL = fileURL) -> [NoteTask] {
+    static func load(from url: URL = fileURL) -> [Note] {
         guard let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([NoteTask].self, from: data)) ?? []
+        return (try? JSONDecoder().decode([Note].self, from: data)) ?? []
     }
 
     @discardableResult
-    static func save(_ tasks: [NoteTask], to url: URL = fileURL) -> Bool {
+    static func save(_ notes: [Note], to url: URL = fileURL) -> Bool {
         let files = FileManager.default
         do {
             try files.createDirectory(
@@ -23,7 +23,7 @@ nonisolated enum NotesFile {
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            try JSONEncoder().encode(tasks).write(to: url, options: .atomic)
+            try JSONEncoder().encode(notes).write(to: url, options: .atomic)
             try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             return true
         } catch {

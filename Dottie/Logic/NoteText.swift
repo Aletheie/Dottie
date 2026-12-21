@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct NoteTask: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct Note: Identifiable, Codable, Hashable, Sendable {
     var id = UUID()
     var text: String
     var createdAt: Date
@@ -12,39 +12,39 @@ nonisolated struct NoteTask: Identifiable, Codable, Hashable, Sendable {
 nonisolated enum Notes {
     static let doneStaysFor = Age.day
 
-    static func pruned(_ tasks: [NoteTask], now: Date) -> [NoteTask] {
-        tasks.filter { task in
-            guard let doneAt = task.doneAt else { return true }
+    static func pruned(_ notes: [Note], now: Date) -> [Note] {
+        notes.filter { note in
+            guard let doneAt = note.doneAt else { return true }
             return now.timeIntervalSince(doneAt) < doneStaysFor
         }
     }
 
-    /// One task per point of a pasted list. A line without a marker continues the point above it,
-    /// so a point may wrap, and its number may stand alone on the line before the text.
-    /// Text with no markers at all is one task per line.
-    static func tasks(in text: String) -> [String] {
+    /// A line without a marker continues the point above it, so a point may wrap,
+    /// and its number may stand alone on the line before the text.
+    /// Text with no markers at all is one point per line.
+    static func points(in text: String) -> [String] {
         let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         let marked = lines.map(strippingMarker)
         guard marked.contains(where: { $0 != nil }) else {
             return lines.filter { !$0.isEmpty }
         }
 
-        var tasks: [String] = []
+        var points: [String] = []
         var continues = false
         for (line, afterMarker) in zip(lines, marked) {
             if let afterMarker {
-                tasks.append(afterMarker)
+                points.append(afterMarker)
                 continues = true
             } else if line.isEmpty {
                 continues = false
-            } else if continues, let last = tasks.indices.last {
-                tasks[last] += tasks[last].isEmpty ? line : " " + line
+            } else if continues, let last = points.indices.last {
+                points[last] += points[last].isEmpty ? line : " " + line
             } else {
-                tasks.append(line)
+                points.append(line)
                 continues = true
             }
         }
-        return tasks.filter { !$0.isEmpty }
+        return points.filter { !$0.isEmpty }
     }
 
     private static let marker = try? NSRegularExpression(

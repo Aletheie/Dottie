@@ -1,17 +1,17 @@
 import Foundation
 
 nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifiable {
-    case start
-    case reviewDirect
-    case mentions
-    case ready
-    case fix
-    case reviewTeam
-    case maybe
-    case waiting
-    case drafts
-    case assigned
-    case created
+    case start = "start"
+    case reviewDirect = "reviewDirect"
+    case mentions = "mentions"
+    case ready = "ready"
+    case needsAuthor = "fix"
+    case reviewTeam = "reviewTeam"
+    case maybe = "maybe"
+    case withReviewers = "waiting"
+    case drafts = "drafts"
+    case assigned = "assigned"
+    case created = "created"
 
     var id: String { rawValue }
 
@@ -21,10 +21,10 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         case .reviewDirect: "Your reviews"
         case .mentions: "Mentions"
         case .ready: "Ready to merge"
-        case .fix: "Needs you"
+        case .needsAuthor: "Needs you"
         case .reviewTeam: "Team reviews"
         case .maybe: "Maybe"
-        case .waiting: "With reviewers"
+        case .withReviewers: "With reviewers"
         case .drafts: "Drafts"
         case .assigned: "Assigned to you"
         case .created: "Created by you"
@@ -37,10 +37,10 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         case .reviewDirect: "Waiting for your review"
         case .mentions: "Unanswered mentions"
         case .ready: "Ready to merge"
-        case .fix: "Your PRs that need you"
+        case .needsAuthor: "Your PRs that need you"
         case .reviewTeam: "Team review requests"
         case .maybe: "Maybe waiting on you"
-        case .waiting: "Your PRs with reviewers"
+        case .withReviewers: "Your PRs with reviewers"
         case .drafts: "Your drafts"
         case .assigned: "Assigned to you"
         case .created: "Issues you created"
@@ -53,10 +53,10 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         case .reviewDirect: "Someone asked you directly, or an open release has your changes in it. Release branches first, then the longest wait."
         case .mentions: "Someone mentioned you and you haven't commented, reviewed or reacted since."
         case .ready: "Approved, with no failing checks, no conflicts and no review comments left to answer. A stacked PR waits for the one it builds on. Right-click one to hold it back for a second approval."
-        case .fix: "Changes requested, failing checks, conflicts, or review comments you haven't answered."
+        case .needsAuthor: "Changes requested, failing checks, conflicts, or review comments you haven't answered."
         case .reviewTeam: "The request went to a team you're on. Anyone on it can take it."
         case .maybe: "Dottie isn't sure about these: an approval that came with a note, or something that happened after your review or comment. Hide the ones that don't need you."
-        case .waiting: "Waiting for a review or for checks to finish. Longest idle on top."
+        case .withReviewers: "Waiting for a review or for checks to finish. Longest idle on top."
         case .created: "Not counting the ones also assigned to you."
         }
     }
@@ -67,10 +67,10 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         case .reviewDirect: "Nobody is waiting on you."
         case .mentions: "You've answered every mention."
         case .ready: "Nothing is ready to merge."
-        case .fix: "None of your PRs is stuck on you."
+        case .needsAuthor: "None of your PRs is stuck on you."
         case .reviewTeam: "No team requests."
         case .maybe: "Nothing to guess about."
-        case .waiting: "None of your PRs is waiting for review."
+        case .withReviewers: "None of your PRs is waiting for review."
         case .drafts: "No drafts."
         case .assigned: "Nothing open is assigned to you."
         case .created: "No other open issues from you."
@@ -79,7 +79,7 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
 
     var countsAsWaiting: Bool {
         switch self {
-        case .reviewDirect, .mentions, .ready, .fix: true
+        case .reviewDirect, .mentions, .ready, .needsAuthor: true
         default: false
         }
     }
@@ -107,8 +107,8 @@ nonisolated enum SectionGroup: String, CaseIterable, Sendable, Identifiable {
 
     var sections: [SectionKind] {
         switch self {
-        case .yourMove: [.reviewDirect, .mentions, .ready, .fix, .reviewTeam, .maybe]
-        case .theirMove: [.waiting, .drafts]
+        case .yourMove: [.reviewDirect, .mentions, .ready, .needsAuthor, .reviewTeam, .maybe]
+        case .theirMove: [.withReviewers, .drafts]
         case .issues: [.assigned, .created]
         }
     }
@@ -138,7 +138,7 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     /// Someone's words: the newest unanswered mention, or what a reviewer wrote.
     var quote: String?
     /// Why Dottie guesses that a "Maybe" item is waiting.
-    var note: String?
+    var reason: String?
     var target = MergeTarget.standard
     /// An open release with the user's commits in it: a review nobody asked for by name.
     var carriesMyChanges = false
@@ -159,7 +159,7 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
 
     /// One of the user's own pull requests, in whichever of their lists it sits.
     var isOwnPull: Bool {
-        state != nil && [.ready, .fix, .waiting, .drafts].contains(kind)
+        state != nil && [.ready, .needsAuthor, .withReviewers, .drafts].contains(kind)
     }
 
     var waitsForTwoApprovals: Bool { (state?.approvalsWanted ?? 1) > 1 }
@@ -172,8 +172,8 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
         let age = Age.text(from: since, to: now)
         switch kind {
         case .reviewDirect, .reviewTeam, .mentions: return "waiting \(age)"
-        case .fix where state?.needsOnlyAnswers == true: return "waiting \(age)"
-        case .waiting: return "idle \(age)"
+        case .needsAuthor where state?.needsOnlyAnswers == true: return "waiting \(age)"
+        case .withReviewers: return "idle \(age)"
         default: return age
         }
     }
@@ -200,7 +200,7 @@ nonisolated struct Truncation: Codable, Hashable, Sendable {
     /// about how much of the search was read. Those name the search instead.
     func note(for kind: SectionKind) -> String {
         switch kind {
-        case .ready, .fix, .waiting, .drafts:
+        case .ready, .needsAuthor, .withReviewers, .drafts:
             "Dottie read the \(shown) most recently updated of your \(total) open pull requests. Others may be missing here."
         case .mentions:
             "Dottie read the \(shown) most recently updated of \(total) conversations that mention you. Others may be missing here."
@@ -234,7 +234,7 @@ nonisolated struct Board: Hashable, Sendable {
     var waitingCount = 0
     var hiddenIDs: Set<String> = []
     /// Owners of the repositories on the board, a fallback for the organization list.
-    var owners: [String] = []
+    var ownerLogins: [String] = []
 
     static let empty = Board()
     private static let maybePreviewLimit = 3

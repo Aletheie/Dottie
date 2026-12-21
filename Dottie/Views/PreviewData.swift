@@ -17,9 +17,9 @@ enum PreviewData {
             mentions: mentions,
             followUps: followUps,
             releases: releases,
-            twoApprovals: ["PR406"],
+            twoApprovalIDs: ["PR406"],
             pins: pinsLeftover ? [leftoverPin] : [],
-            tasks: tasks,
+            notes: notes,
             now: now,
             warnings: warnings,
             selection: selection
@@ -42,11 +42,11 @@ enum PreviewData {
         since: ago(days: 6)
     ))
 
-    private static let tasks = [
-        NoteTask(text: "#412 (filters): resolve the conflict once #409 is in main", createdAt: ago(hours: 5)),
-        NoteTask(text: "Ask lena for a second review of acme/checkout#77", createdAt: ago(hours: 5)),
-        NoteTask(text: "Write up the search follow-up promised on #398", createdAt: ago(hours: 2)),
-        NoteTask(text: "Update the issue text of #401", createdAt: ago(days: 1), doneAt: ago(hours: 3)),
+    private static let notes = [
+        Note(text: "#412 (filters): resolve the conflict once #409 is in main", createdAt: ago(hours: 5)),
+        Note(text: "Ask lena for a second review of acme/checkout#77", createdAt: ago(hours: 5)),
+        Note(text: "Write up the search follow-up promised on #398", createdAt: ago(hours: 2)),
+        Note(text: "Update the issue text of #401", createdAt: ago(days: 1), doneAt: ago(hours: 3)),
     ]
 
     static func emptyModel() -> AppModel {
@@ -250,7 +250,7 @@ enum PreviewData {
                 repository: RepositoryRef(nameWithOwner: "acme/storefront"),
                 author: UserRef(login: "ivo"),
                 comments: Connection([
-                    NoteNode(
+                    CommentNode(
                         author: UserRef(login: "ivo"),
                         body: "@sam do you remember whether the mobile app still calls this? I'd rather not find out in production.",
                         createdAt: ago(hours: 30),

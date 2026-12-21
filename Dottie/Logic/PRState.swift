@@ -13,7 +13,7 @@ nonisolated struct PRState: Hashable, Sendable {
     var openComments: Int
     var commenters: [String]
     /// Who approved and asked for something along with it, while the user hasn't reacted yet.
-    var noteFrom: String?
+    var approvalNoteAuthor: String?
     var reviewers: [String]
     var reviewed: Bool
     var inMergeQueue: Bool
@@ -41,7 +41,7 @@ nonisolated struct PRState: Hashable, Sendable {
         unresolved = (pr.reviewThreads?.items ?? []).count { $0.isResolved == false }
         openComments = feedback?.openComments ?? 0
         commenters = feedback?.commenters ?? []
-        noteFrom = feedback?.approvalNote?.who
+        approvalNoteAuthor = feedback?.approvalNote?.who
         reviewers = (pr.reviewRequests?.items ?? []).compactMap { request in
             request.requestedReviewer?.login ?? request.requestedReviewer?.name
         }

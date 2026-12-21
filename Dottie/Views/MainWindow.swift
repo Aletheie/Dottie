@@ -96,7 +96,7 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("A list") {
-    window(PreviewData.model(selection: .fix))
+    window(PreviewData.model(selection: .needsAuthor))
 }
 
 #Preview("Ready, with a stacked one") {
@@ -135,7 +135,7 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("With reviewers") {
-    window(PreviewData.model(selection: .waiting))
+    window(PreviewData.model(selection: .withReviewers))
 }
 
 #Preview("Assigned to you") {

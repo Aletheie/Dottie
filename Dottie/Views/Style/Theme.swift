@@ -26,10 +26,10 @@ extension SectionKind {
         case .reviewDirect: "eye.fill"
         case .mentions: "at"
         case .ready: "checkmark"
-        case .fix: "wrench.adjustable.fill"
+        case .needsAuthor: "wrench.adjustable.fill"
         case .reviewTeam: "person.2.fill"
         case .maybe: "questionmark"
-        case .waiting: "hourglass"
+        case .withReviewers: "hourglass"
         case .drafts: "pencil"
         case .assigned: "person.fill"
         case .created: "plus"
@@ -42,8 +42,8 @@ extension BoardItem {
         if isKept { return .ring }
         if isQueued || isUncertain || isDraft { return .dashed }
         switch kind {
-        case .reviewDirect, .mentions, .ready, .fix: return .solid
-        case .reviewTeam, .waiting: return .half
+        case .reviewDirect, .mentions, .ready, .needsAuthor: return .solid
+        case .reviewTeam, .withReviewers: return .half
         case .drafts, .maybe: return .dashed
         case .start, .assigned, .created: return .ring
         }

@@ -72,30 +72,30 @@ struct PreferencesTests {
             #expect(preferences.refreshInterval == .fifteen)
             #expect(preferences.notificationsEnabled)
             #expect(preferences.scope.isAll)
-            #expect(preferences.hidden.isEmpty)
-            #expect(preferences.twoApprovals.isEmpty)
+            #expect(preferences.hideStamps.isEmpty)
+            #expect(preferences.twoApprovalIDs.isEmpty)
         }
     }
 
     @Test func remembersWhatWasChosen() throws {
         try withDefaults { defaults in
             let scope = OwnerScope(owners: [
-                ScopeOwner(login: "acme"),
-                ScopeOwner(login: "anna-test", isPersonal: true),
+                RepositoryOwner(login: "acme"),
+                RepositoryOwner(login: "anna-test", isPersonal: true),
             ])
-            let hidden = ["A": Fixtures.ago(days: 2), "T6:mention": Date.distantPast]
+            let hideStamps = ["A": Fixtures.ago(days: 2), "T6:mention": Date.distantPast]
 
             let preferences = Preferences(defaults: defaults)
             preferences.refreshInterval = .off
             preferences.notificationsEnabled = false
             preferences.scope = scope
-            preferences.hidden = hidden
+            preferences.hideStamps = hideStamps
 
             let reopened = Preferences(defaults: defaults)
             #expect(reopened.refreshInterval == .off)
             #expect(!reopened.notificationsEnabled)
             #expect(reopened.scope == scope)
-            #expect(reopened.hidden == hidden)
+            #expect(reopened.hideStamps == hideStamps)
         }
     }
 
@@ -127,7 +127,7 @@ struct CacheTests {
     @Test func boardSurvivesARoundTripAndStaysPrivate() throws {
         try withCacheFile { file in
             let mentions = MentionFinder.result(in: Fixtures.mentionsData(), me: Fixtures.me)
-            let scope = OwnerScope(owners: [ScopeOwner(login: "acme")])
+            let scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
             BoardCache.save(
                 CachedBoard(
                     savedAt: Fixtures.now,
@@ -135,7 +135,7 @@ struct CacheTests {
                     board: Fixtures.boardData(),
                     mentions: mentions,
                     releases: [],
-                    priorityBranch: PriorityBranch.standard
+                    priorityBranch: PriorityBranch.defaultPrefix
                 ),
                 to: file
             )
@@ -252,9 +252,9 @@ struct WindowStateTests {
     @Test func changingTheListClearsTheSelectedRow() {
         let model = model()
         model.selectedItemID = model.visibleItems.first?.id
-        model.selection = .fix
+        model.selection = .needsAuthor
         #expect(model.selectedItemID == nil)
-        #expect(model.visibleItems.map(\.id) == Fixtures.board().ids(in: .fix))
+        #expect(model.visibleItems.map(\.id) == Fixtures.board().ids(in: .needsAuthor))
     }
 
     @Test func windowRequestsAreServedOnce() {
@@ -276,7 +276,7 @@ struct WindowStateTests {
     @Test func anotherOrganizationFilterStartsFromAnEmptyBoard() {
         let model = model()
         model.selectedItemID = "A"
-        model.scope = OwnerScope(owners: [ScopeOwner(login: "acme")])
+        model.scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
         #expect(!model.hasData)
         #expect(model.board == .empty)
         #expect(model.selectedItemID == nil)

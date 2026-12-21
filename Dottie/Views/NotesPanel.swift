@@ -5,8 +5,8 @@ struct NotesPanel: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let open = model.openTasks
-        let done = model.doneTasks
+        let open = model.openNotes
+        let done = model.doneNotes
 
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -22,8 +22,8 @@ struct NotesPanel: View {
                         }
                     }
                     NoteComposer()
-                    ForEach(open) { task in
-                        NoteRow(task: task)
+                    ForEach(open) { note in
+                        NoteRow(note: note)
                     }
                     if open.isEmpty && done.isEmpty {
                         PageNote(text: hint)
@@ -33,8 +33,8 @@ struct NotesPanel: View {
                 if !done.isEmpty {
                     VStack(alignment: .leading, spacing: 9) {
                         PanelHeading(title: "Done")
-                        ForEach(done) { task in
-                            NoteRow(task: task)
+                        ForEach(done) { note in
+                            NoteRow(note: note)
                         }
                         PageNote(text: "A ticked note stays here for a day.")
                     }
@@ -103,14 +103,14 @@ private struct NoteComposer: View {
     private func add() {
         guard !isEmpty else { return }
         withAnimation(.snappy) {
-            model.addTasks(from: draft)
+            model.addNotes(from: draft)
         }
         draft = ""
     }
 }
 
 private struct NoteRow: View {
-    let task: NoteTask
+    let note: Note
 
     @Environment(AppModel.self) private var model
     @State private var isHovered = false
@@ -121,15 +121,15 @@ private struct NoteRow: View {
         HStack(alignment: .top, spacing: 9) {
             Button {
                 withAnimation(.snappy) {
-                    model.setDone(!task.isDone, for: task)
+                    model.setDone(!note.isDone, for: note)
                 }
             } label: {
-                TickDot(isDone: task.isDone, isHovered: isHovered)
+                TickDot(isDone: note.isDone, isHovered: isHovered)
             }
             .buttonStyle(.plain)
             .padding(.top, 1)
-            .help(task.isDone ? "Not done after all" : "Done")
-            .accessibilityLabel(task.isDone ? "Mark as not done" : "Mark as done")
+            .help(note.isDone ? "Not done after all" : "Done")
+            .accessibilityLabel(note.isDone ? "Mark as not done" : "Mark as done")
 
             if let draft {
                 TextField("Note", text: Binding { draft } set: { self.draft = $0 }, axis: .vertical)
@@ -140,12 +140,12 @@ private struct NoteRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(shownText)
-                    .foregroundStyle(task.isDone ? .secondary : .primary)
+                    .foregroundStyle(note.isDone ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button {
                     withAnimation(.snappy) {
-                        model.delete(task)
+                        model.delete(note)
                     }
                 } label: {
                     Image(systemName: "xmark")
@@ -169,10 +169,10 @@ private struct NoteRow: View {
             Button("Edit", action: edit)
             Button("Copy") {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(task.text, forType: .string)
+                NSPasteboard.general.setString(note.text, forType: .string)
             }
             Button("Delete") {
-                model.delete(task)
+                model.delete(note)
             }
         }
         .onChange(of: isEditing) {
@@ -181,19 +181,19 @@ private struct NoteRow: View {
     }
 
     private func edit() {
-        draft = task.text
+        draft = note.text
         isEditing = true
     }
 
     private func save() {
         guard let draft else { return }
         self.draft = nil
-        model.setText(draft, for: task)
+        model.setText(draft, for: note)
     }
 
     private var shownText: AttributedString {
         var whole = AttributedString()
-        for piece in NotePiece.pieces(of: task.text) {
+        for piece in NotePiece.pieces(of: note.text) {
             switch piece {
             case .text(let text):
                 whole += AttributedString(text)
@@ -201,14 +201,14 @@ private struct NoteRow: View {
                 var run = AttributedString(shown)
                 if let url = model.link(repo: repo, number: number) {
                     run.link = url
-                    run.foregroundColor = task.isDone ? .secondary : .primary
+                    run.foregroundColor = note.isDone ? .secondary : .primary
                     run.underlineStyle = Text.LineStyle(pattern: .dot, color: .secondary)
                     run.font = .body.weight(.medium)
                 }
                 whole += run
             }
         }
-        if task.isDone {
+        if note.isDone {
             whole.strikethroughStyle = Text.LineStyle(pattern: .solid, color: .secondary)
         }
         return whole

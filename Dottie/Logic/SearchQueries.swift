@@ -1,4 +1,4 @@
-nonisolated struct ScopeOwner: Codable, Hashable, Sendable, Identifiable {
+nonisolated struct RepositoryOwner: Codable, Hashable, Sendable, Identifiable {
     var login: String
     var isPersonal = false
     var name: String?
@@ -16,7 +16,7 @@ nonisolated struct ScopeOwner: Codable, Hashable, Sendable, Identifiable {
 }
 
 nonisolated struct OwnerScope: Codable, Hashable, Sendable {
-    var owners: [ScopeOwner] = []
+    var owners: [RepositoryOwner] = []
 
     static let all = OwnerScope()
 

@@ -51,7 +51,7 @@ struct StartStats: View {
         case .reviewDirect: "Reviews"
         case .mentions: "Mentions"
         case .ready: "To merge"
-        case .fix: "To fix"
+        case .needsAuthor: "To fix"
         default: kind.sidebarTitle
         }
     }
@@ -91,7 +91,7 @@ struct SectionStats: View {
     private var waitCaption: String {
         switch kind {
         case .reviewDirect, .reviewTeam, .mentions: "Longest wait"
-        case .waiting: "Longest idle"
+        case .withReviewers: "Longest idle"
         default: "Oldest"
         }
     }

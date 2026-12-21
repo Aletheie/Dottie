@@ -7,13 +7,13 @@ struct OpenCommentTests {
     private func board(
         _ pr: PullRequestNode,
         _ activity: PullRequestNode?,
-        twoApprovals: Set<String> = []
+        twoApprovalIDs: Set<String> = []
     ) -> Board {
         BoardBuilder.build(
             board: Fixtures.boardData(direct: [], anyone: [], mine: [pr], assigned: [], created: []),
             mentions: nil,
             followUps: activity.map { Fixtures.followUps(mine: [$0]) },
-            twoApprovals: twoApprovals,
+            twoApprovalIDs: twoApprovalIDs,
             now: Fixtures.now
         )
     }
@@ -27,7 +27,7 @@ struct OpenCommentTests {
         let board = board(pr, Fixtures.activity("P", threads: [bobAsked()]))
 
         let item = try #require(board.item(withID: "P"))
-        #expect(item.kind == .fix)
+        #expect(item.kind == .needsAuthor)
         #expect(item.labels == [ItemLabel(text: "1 comment to answer", isAlert: true), ItemLabel(text: "approved")])
         #expect(item.since == Fixtures.ago(hours: 20))
         #expect(item.waitingText(now: Fixtures.now) == "waiting 20 h")
@@ -42,7 +42,7 @@ struct OpenCommentTests {
     @Test func aPushDoesNotSettleAnOpenComment() {
         let pr = Fixtures.pr("P", number: 9, decision: .approved, checks: "SUCCESS")
         let activity = Fixtures.activity("P", lastCommit: Fixtures.ago(hours: 2), threads: [bobAsked()])
-        #expect(board(pr, activity).item(withID: "P")?.kind == .fix)
+        #expect(board(pr, activity).item(withID: "P")?.kind == .needsAuthor)
     }
 
     @Test func onlyThreadsWhereAReviewerSpokeLastCount() throws {
@@ -66,7 +66,7 @@ struct OpenCommentTests {
         ])
         let board = board(pr, activity)
         let item = try #require(board.item(withID: "P"))
-        #expect(item.kind == .fix)
+        #expect(item.kind == .needsAuthor)
         #expect(item.labelTexts == ["3 comments to answer"])
         #expect(item.since == Fixtures.ago(hours: 30))
         #expect(board.picks.first?.reason == "3 comments from bob and carol are waiting for your answer.")
@@ -95,11 +95,11 @@ struct OpenCommentTests {
 
 @Suite("Two approvals")
 struct TwoApprovalTests {
-    private func board(_ mine: [PullRequestNode], twoApprovals: Set<String>) -> Board {
+    private func board(_ mine: [PullRequestNode], twoApprovalIDs: Set<String>) -> Board {
         BoardBuilder.build(
             board: Fixtures.boardData(direct: [], anyone: [], mine: mine, assigned: [], created: []),
             mentions: nil,
-            twoApprovals: twoApprovals,
+            twoApprovalIDs: twoApprovalIDs,
             now: Fixtures.now
         )
     }
@@ -112,7 +112,7 @@ struct TwoApprovalTests {
     )
 
     @Test func oneApprovalIsEnoughUnlessAsked() {
-        let board = board([once, twice], twoApprovals: [])
+        let board = board([once, twice], twoApprovalIDs: [])
         #expect(board.ids(in: .ready) == ["One", "Two"])
         #expect(board.item(withID: "One")?.labelTexts == ["approved", "checks passed"])
         #expect(board.item(withID: "Two")?.labelTexts == ["2 approvals", "checks passed"])
@@ -121,11 +121,11 @@ struct TwoApprovalTests {
     }
 
     @Test func heldBackUntilTheSecondApproval() throws {
-        let board = board([once, twice], twoApprovals: ["One", "Two"])
+        let board = board([once, twice], twoApprovalIDs: ["One", "Two"])
         #expect(board.ids(in: .ready) == ["Two"])
 
         let item = try #require(board.item(withID: "One"))
-        #expect(item.kind == .waiting)
+        #expect(item.kind == .withReviewers)
         #expect(item.labelTexts == ["1 of 2 approvals", "waiting on carol"])
         #expect(item.waitsForTwoApprovals)
         #expect(board.waitingCount == 1)
@@ -135,7 +135,7 @@ struct TwoApprovalTests {
     @Test func labelsWhileWaitingForTheSecondOne() {
         let nobodyAsked = Fixtures.pr("A", number: 11, decision: .approved, checks: "PENDING", reviews: [.approved])
         let notReviewed = Fixtures.pr("B", number: 12, decision: .reviewRequired, reviewers: ["bob"])
-        let board = board([nobodyAsked, notReviewed], twoApprovals: ["A", "B"])
+        let board = board([nobodyAsked, notReviewed], twoApprovalIDs: ["A", "B"])
         #expect(board.item(withID: "A")?.labelTexts == ["1 of 2 approvals", "checks running", "nobody else is asked"])
         #expect(board.item(withID: "B")?.labelTexts == ["0 of 2 approvals", "waiting on bob"])
     }
@@ -164,7 +164,7 @@ struct TwoApprovalSettingTests {
 
         model.setWaitsForTwoApprovals(true, for: item)
         let held = try #require(model.board.item(withID: "One"))
-        #expect(held.kind == .waiting)
+        #expect(held.kind == .withReviewers)
         #expect(held.waitsForTwoApprovals)
 
         model.setWaitsForTwoApprovals(false, for: held)
@@ -187,9 +187,9 @@ struct TwoApprovalSettingTests {
         let suite = "DottieTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(Preferences(defaults: defaults).twoApprovals.isEmpty)
-        Preferences(defaults: defaults).twoApprovals = ["One", "Two"]
-        #expect(Preferences(defaults: defaults).twoApprovals == ["One", "Two"])
+        #expect(Preferences(defaults: defaults).twoApprovalIDs.isEmpty)
+        Preferences(defaults: defaults).twoApprovalIDs = ["One", "Two"]
+        #expect(Preferences(defaults: defaults).twoApprovalIDs == ["One", "Two"])
     }
 }
 

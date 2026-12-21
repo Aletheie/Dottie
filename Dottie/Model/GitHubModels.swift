@@ -222,7 +222,7 @@ nonisolated struct ReactionGroup: Codable, Sendable {
     var viewerHasReacted: Bool?
 }
 
-nonisolated struct NoteNode: Codable, Sendable {
+nonisolated struct CommentNode: Codable, Sendable {
     var author: UserRef?
     var body: String?
     var createdAt: Date?
@@ -233,7 +233,7 @@ nonisolated struct NoteNode: Codable, Sendable {
 
 nonisolated struct ThreadNode: Codable, Sendable {
     var isResolved: Bool?
-    var comments: Connection<NoteNode>?
+    var comments: Connection<CommentNode>?
     /// Aliases in the follow-ups query: the thread's first and last comment.
     var opener: Connection<ActivityNode>?
     var latest: Connection<ActivityNode>?
@@ -329,8 +329,8 @@ nonisolated struct MentionNode: Codable, Sendable, ListedNode {
     var repository: RepositoryRef?
     var author: UserRef?
     var reactionGroups: LossyArray<ReactionGroup>?
-    var comments: Connection<NoteNode>?
-    var reviews: Connection<NoteNode>?
+    var comments: Connection<CommentNode>?
+    var reviews: Connection<CommentNode>?
     var reviewThreads: Connection<ThreadNode>?
 
     enum CodingKeys: String, CodingKey {

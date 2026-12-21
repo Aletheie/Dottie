@@ -229,14 +229,14 @@ enum Fixtures {
 
     // MARK: - Mentions
 
-    static func note(
+    static func comment(
         _ author: String?,
         _ body: String,
         at time: Date,
         reacted: Bool = false,
         url: String? = nil
-    ) -> NoteNode {
-        NoteNode(
+    ) -> CommentNode {
+        CommentNode(
             author: author.map { UserRef(login: $0) },
             body: body,
             createdAt: time,
@@ -253,8 +253,8 @@ enum Fixtures {
         author: String? = "erin",
         body: String = "Nothing to see in the description.",
         created: Date = ago(days: 20),
-        comments: [NoteNode] = [],
-        reviews: [NoteNode] = [],
+        comments: [CommentNode] = [],
+        reviews: [CommentNode] = [],
         threads: [ThreadNode] = []
     ) -> MentionNode {
         MentionNode(
@@ -277,30 +277,30 @@ enum Fixtures {
 
     /// T1: bob asked a day ago, nothing from me.
     static let t1 = mention("T1", number: 50, comments: [
-        note("bob", "@anna-test can you look?", at: ago(days: 1), url: "https://github.com/acme/app/issues/50#issuecomment-1"),
+        comment("bob", "@anna-test can you look?", at: ago(days: 1), url: "https://github.com/acme/app/issues/50#issuecomment-1"),
     ])
     /// T2: bob pinged two days ago, I commented a day ago.
     static let t2 = mention("T2", number: 51, comments: [
-        note("bob", "ping @Anna-Test", at: ago(days: 2)),
-        note(me, "On it.", at: ago(days: 1)),
+        comment("bob", "ping @Anna-Test", at: ago(days: 2)),
+        comment(me, "On it.", at: ago(days: 1)),
     ])
     /// T3: the mention sits in a review thread that is resolved.
     static let t3 = mention("T3", number: 52, isPullRequest: true, threads: [
-        ThreadNode(isResolved: true, comments: Connection([note("bob", "@anna-test is this right?", at: ago(hours: 6))])),
+        ThreadNode(isResolved: true, comments: Connection([comment("bob", "@anna-test is this right?", at: ago(hours: 6))])),
     ])
     /// T4: I reacted to the mention.
     static let t4 = mention("T4", number: 53, comments: [
-        note("bob", "@anna-test FYI", at: ago(hours: 8), reacted: true),
+        comment("bob", "@anna-test FYI", at: ago(hours: 8), reacted: true),
     ])
     /// T5: a longer handle and an email address, neither is a mention of me.
     static let t5 = mention("T5", number: 54, comments: [
-        note("bob", "cc @anna-test-other and x@anna-test.dev", at: ago(hours: 4)),
+        comment("bob", "cc @anna-test-other and x@anna-test.dev", at: ago(hours: 4)),
     ])
     /// T6: I commented five hours ago, then a review body mentioned me three hours ago.
     static let t6 = mention(
         "T6", number: 55, isPullRequest: true,
-        comments: [note(me, "Pushed a fix.", at: ago(hours: 5))],
-        reviews: [note("frank", "@anna-test please check the edge case", at: ago(hours: 3), url: "https://github.com/acme/app/pull/55#pullrequestreview-9")]
+        comments: [comment(me, "Pushed a fix.", at: ago(hours: 5))],
+        reviews: [comment("frank", "@anna-test please check the edge case", at: ago(hours: 3), url: "https://github.com/acme/app/pull/55#pullrequestreview-9")]
     )
 
     static let mentionNodes = [t1, t2, t3, t4, t5, t6]
@@ -332,12 +332,12 @@ enum Fixtures {
         )
     }
 
-    static func board(hidden: [String: Date] = [:], pins: [Pin] = []) -> Board {
+    static func board(hideStamps: [String: Date] = [:], pins: [Pin] = []) -> Board {
         BoardBuilder.build(
             board: boardData(),
             mentions: MentionFinder.result(in: mentionsData(), me: me),
             now: now,
-            hidden: hidden,
+            hideStamps: hideStamps,
             pins: pins
         )
     }
@@ -350,10 +350,10 @@ extension BoardBuilder {
         mentions: MentionsData?,
         followUps: FollowUpsData? = nil,
         releases: [PullRequestNode] = [],
-        priorityBranch: String = PriorityBranch.standard,
-        twoApprovals: Set<String> = [],
+        priorityBranchPrefix: String = PriorityBranch.defaultPrefix,
+        twoApprovalIDs: Set<String> = [],
         now: Date,
-        hidden: [String: Date] = [:]
+        hideStamps: [String: Date] = [:]
     ) -> Board {
         let me = data.viewer?.login ?? mentions?.viewer?.login ?? ""
         let found = mentions.map { MentionFinder.result(in: $0, me: me) } ?? MentionsResult()
@@ -362,10 +362,10 @@ extension BoardBuilder {
             mentions: found,
             followUps: followUps,
             releases: releases,
-            priorityBranch: priorityBranch,
-            twoApprovals: twoApprovals,
+            priorityBranchPrefix: priorityBranchPrefix,
+            twoApprovalIDs: twoApprovalIDs,
             now: now,
-            hidden: hidden
+            hideStamps: hideStamps
         )
     }
 }

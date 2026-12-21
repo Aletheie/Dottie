@@ -8,14 +8,14 @@ struct ReleaseTests {
         releases: [PullRequestNode],
         direct: [PullRequestNode] = [],
         mine: [PullRequestNode] = [],
-        priorityBranch: String = PriorityBranch.standard
+        priorityBranchPrefix: String = PriorityBranch.defaultPrefix
     ) -> Board {
         BoardBuilder.build(
             board: Fixtures.boardData(direct: direct, anyone: direct, mine: mine, assigned: [], created: []),
             mentions: nil,
             followUps: Fixtures.followUps(),
             releases: releases,
-            priorityBranch: priorityBranch,
+            priorityBranchPrefix: priorityBranchPrefix,
             now: Fixtures.now
         )
     }
@@ -48,7 +48,7 @@ struct ReleaseTests {
         #expect(item.labelTexts == ["release", "your changes are in it"])
         #expect(item.carriesMyChanges)
         #expect(board.item(withID: "OLD")?.carriesMyChanges == false)
-        #expect(item.target == .releaseOut("release/v2.8.0"))
+        #expect(item.target == .fromRelease("release/v2.8.0"))
         #expect(item.since == Fixtures.ago(hours: 3))
         #expect(Notifier.message(for: [item]) == "A release with your changes: \(item.title) (acme/app #90).")
 
@@ -73,7 +73,7 @@ struct ReleaseTests {
         let board = board(releases: [long])
         #expect(board.items(in: .reviewDirect).isEmpty)
         let item = try #require(board.item(withID: "R:maybe"))
-        #expect(item.note == "An open release, too long to tell whether your changes are in it.")
+        #expect(item.reason == "An open release, too long to tell whether your changes are in it.")
         #expect(board.waitingCount == 0)
     }
 
@@ -92,7 +92,7 @@ struct ReleaseTests {
     @Test func anotherPrefixMovesThePriority() {
         let hotfix = Fixtures.pr("H", number: 31, author: "dave", base: "hotfix/12", created: Fixtures.ago(hours: 2))
         let release = Fixtures.pr("REL", number: 33, author: "dave", base: "release/2.8", created: Fixtures.ago(hours: 2))
-        let board = board(releases: [], direct: [release, hotfix], priorityBranch: " hotfix/ ")
+        let board = board(releases: [], direct: [release, hotfix], priorityBranchPrefix: " hotfix/ ")
         #expect(board.ids(in: .reviewDirect) == ["H", "REL"])
         #expect(board.item(withID: "H")?.isRelease == true)
         #expect(board.item(withID: "REL")?.isRelease == false)
@@ -170,15 +170,15 @@ struct PriorityBranchSettingTests {
             board: Fixtures.boardData(direct: [old, hotfix], anyone: [], mine: [], assigned: [], created: []),
             now: Fixtures.now
         )
-        #expect(model.priorityBranch == "release/")
+        #expect(model.priorityBranchPrefix == "release/")
         #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
 
-        model.setPriorityBranch("  hotfix/ ")
-        #expect(model.priorityBranch == "hotfix/")
+        model.setPriorityBranchPrefix("  hotfix/ ")
+        #expect(model.priorityBranchPrefix == "hotfix/")
         #expect(model.board.ids(in: .reviewDirect) == ["H", "OLD"])
         #expect(model.board.picks.first?.reason == "Goes into hotfix/12. dave has been waiting 2 h.")
 
-        model.setPriorityBranch("")
+        model.setPriorityBranchPrefix("")
         #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
     }
 
@@ -187,8 +187,8 @@ struct PriorityBranchSettingTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = Preferences(defaults: defaults)
-        #expect(preferences.priorityBranch == "release/")
-        preferences.priorityBranch = ""
-        #expect(Preferences(defaults: defaults).priorityBranch == "")
+        #expect(preferences.priorityBranchPrefix == "release/")
+        preferences.priorityBranchPrefix = ""
+        #expect(Preferences(defaults: defaults).priorityBranchPrefix == "")
     }
 }

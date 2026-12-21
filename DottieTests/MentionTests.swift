@@ -40,9 +40,9 @@ struct MentionTests {
 
     @Test func severalMentionsCountFromTheOldestAndQuoteTheNewest() throws {
         let node = Fixtures.mention("S", number: 70, comments: [
-            Fixtures.note("bob", "@anna-test first ask", at: Fixtures.ago(days: 3), url: "https://github.com/acme/app/issues/70#issuecomment-1"),
-            Fixtures.note("carol", "unrelated chatter", at: Fixtures.ago(days: 2)),
-            Fixtures.note("dave", "@anna-test second ask", at: Fixtures.ago(hours: 2), url: "https://github.com/acme/app/issues/70#issuecomment-3"),
+            Fixtures.comment("bob", "@anna-test first ask", at: Fixtures.ago(days: 3), url: "https://github.com/acme/app/issues/70#issuecomment-1"),
+            Fixtures.comment("carol", "unrelated chatter", at: Fixtures.ago(days: 2)),
+            Fixtures.comment("dave", "@anna-test second ask", at: Fixtures.ago(hours: 2), url: "https://github.com/acme/app/issues/70#issuecomment-3"),
         ])
         let hit = try #require(MentionFinder.hits(in: [node], me: Fixtures.me).first)
         #expect(hit.count == 2)
@@ -66,7 +66,7 @@ struct MentionTests {
 
     @Test func myOwnMentionsAndDescriptionsNeverCount() {
         let node = Fixtures.mention("O", number: 72, author: Fixtures.me, body: "Note to self @anna-test", comments: [
-            Fixtures.note("ANNA-TEST", "@anna-test again", at: Fixtures.ago(hours: 1)),
+            Fixtures.comment("ANNA-TEST", "@anna-test again", at: Fixtures.ago(hours: 1)),
         ])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty)
     }
@@ -74,21 +74,21 @@ struct MentionTests {
     @Test func myReviewAnswersEarlierMentionsEvenWithoutABody() {
         let node = Fixtures.mention(
             "R", number: 73, isPullRequest: true,
-            comments: [Fixtures.note("bob", "@anna-test please review", at: Fixtures.ago(days: 1))],
-            reviews: [Fixtures.note(Fixtures.me, "", at: Fixtures.ago(hours: 2))]
+            comments: [Fixtures.comment("bob", "@anna-test please review", at: Fixtures.ago(days: 1))],
+            reviews: [Fixtures.comment(Fixtures.me, "", at: Fixtures.ago(hours: 2))]
         )
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty)
     }
 
     @Test func mentionInAnOpenReviewThreadCounts() {
         let node = Fixtures.mention("U", number: 74, isPullRequest: true, threads: [
-            ThreadNode(isResolved: false, comments: Connection([Fixtures.note("bob", "@anna-test is this right?", at: Fixtures.ago(hours: 6))])),
+            ThreadNode(isResolved: false, comments: Connection([Fixtures.comment("bob", "@anna-test is this right?", at: Fixtures.ago(hours: 6))])),
         ])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).map(\.nodeID) == ["U"])
     }
 
     @Test func unsubmittedReviewIsIgnored() {
-        var pending = Fixtures.note("bob", "@anna-test draft thought", at: Fixtures.ago(hours: 1))
+        var pending = Fixtures.comment("bob", "@anna-test draft thought", at: Fixtures.ago(hours: 1))
         pending.submittedAt = nil
         let node = Fixtures.mention("P", number: 75, isPullRequest: true, reviews: [pending])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty)

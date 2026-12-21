@@ -25,10 +25,10 @@ nonisolated struct Preferences {
         static let refreshMinutes = "refreshMinutes"
         static let notificationsEnabled = "notificationsEnabled"
         static let scope = "ownerScope"
-        static let hidden = "hiddenItems"
+        static let hideStamps = "hiddenItems"
         static let showsMaybe = "showsMaybe"
-        static let priorityBranch = "priorityBranch"
-        static let twoApprovals = "twoApprovals"
+        static let priorityBranchPrefix = "priorityBranch"
+        static let twoApprovalIDs = "twoApprovals"
         static let pins = "pins"
         static let showsNotes = "showsNotes"
         static let notesRepository = "notesRepository"
@@ -56,9 +56,9 @@ nonisolated struct Preferences {
     }
 
     /// An empty value is a choice (no branch is high-priority), so only a missing one falls back.
-    var priorityBranch: String {
-        get { defaults.string(forKey: Key.priorityBranch) ?? PriorityBranch.standard }
-        nonmutating set { defaults.set(newValue, forKey: Key.priorityBranch) }
+    var priorityBranchPrefix: String {
+        get { defaults.string(forKey: Key.priorityBranchPrefix) ?? PriorityBranch.defaultPrefix }
+        nonmutating set { defaults.set(newValue, forKey: Key.priorityBranchPrefix) }
     }
 
     var scope: OwnerScope {
@@ -88,18 +88,16 @@ nonisolated struct Preferences {
         nonmutating set { defaults.set(newValue, forKey: Key.notesRepository) }
     }
 
-    /// Ids of the user's pull requests that wait for a second approval.
-    var twoApprovals: Set<String> {
-        get { Set(defaults.stringArray(forKey: Key.twoApprovals) ?? []) }
-        nonmutating set { defaults.set(newValue.sorted(), forKey: Key.twoApprovals) }
+    var twoApprovalIDs: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.twoApprovalIDs) ?? []) }
+        nonmutating set { defaults.set(newValue.sorted(), forKey: Key.twoApprovalIDs) }
     }
 
-    /// Item id to the `updatedAt` the item had when it was hidden.
-    var hidden: [String: Date] {
+    var hideStamps: [String: Date] {
         get {
-            let stored = defaults.dictionary(forKey: Key.hidden) as? [String: Double] ?? [:]
+            let stored = defaults.dictionary(forKey: Key.hideStamps) as? [String: Double] ?? [:]
             return stored.mapValues { Date(timeIntervalSince1970: $0) }
         }
-        nonmutating set { defaults.set(newValue.mapValues(\.timeIntervalSince1970), forKey: Key.hidden) }
+        nonmutating set { defaults.set(newValue.mapValues(\.timeIntervalSince1970), forKey: Key.hideStamps) }
     }
 }

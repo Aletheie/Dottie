@@ -5,13 +5,13 @@ import Testing
 @Suite("Hidden list upkeep")
 struct HiddenUpkeepTests {
     private func pruned(
-        _ hidden: [String: Date],
+        _ hideStamps: [String: Date],
         board: Board,
         scopeIsAll: Bool = true,
         mentionsLoaded: Bool = true
     ) -> [String: Date] {
         HiddenItems.pruned(
-            hidden,
+            hideStamps,
             board: board,
             scopeIsAll: scopeIsAll,
             mentionsLoaded: mentionsLoaded,
@@ -21,39 +21,39 @@ struct HiddenUpkeepTests {
 
     @Test func unchangedHiddenItemStaysHidden() throws {
         let stamp = try #require(Fixtures.board().item(withID: "A")?.hideStamp)
-        let hidden = ["A": stamp]
-        let board = Fixtures.board(hidden: hidden)
-        #expect(pruned(hidden, board: board) == hidden)
+        let hideStamps = ["A": stamp]
+        let board = Fixtures.board(hideStamps: hideStamps)
+        #expect(pruned(hideStamps, board: board) == hideStamps)
     }
 
     @Test func changedItemIsForgotten() {
-        let hidden = ["A": Fixtures.ago(days: 30)]
-        let board = Fixtures.board(hidden: hidden)
-        #expect(pruned(hidden, board: board).isEmpty)
-        #expect(pruned(hidden, board: board, scopeIsAll: false).isEmpty)
+        let hideStamps = ["A": Fixtures.ago(days: 30)]
+        let board = Fixtures.board(hideStamps: hideStamps)
+        #expect(pruned(hideStamps, board: board).isEmpty)
+        #expect(pruned(hideStamps, board: board, scopeIsAll: false).isEmpty)
     }
 
     @Test func itemThatLeftGitHubIsForgotten() {
-        let hidden = ["GONE": Fixtures.ago(days: 1)]
-        let board = Fixtures.board(hidden: hidden)
-        #expect(pruned(hidden, board: board).isEmpty)
+        let hideStamps = ["GONE": Fixtures.ago(days: 1)]
+        let board = Fixtures.board(hideStamps: hideStamps)
+        #expect(pruned(hideStamps, board: board).isEmpty)
     }
 
     @Test func limitedScopeKeepsWhatItCannotSee() {
-        let hidden = ["ELSEWHERE": Fixtures.ago(days: 1)]
-        let board = Fixtures.board(hidden: hidden)
-        #expect(pruned(hidden, board: board, scopeIsAll: false) == hidden)
+        let hideStamps = ["ELSEWHERE": Fixtures.ago(days: 1)]
+        let board = Fixtures.board(hideStamps: hideStamps)
+        #expect(pruned(hideStamps, board: board, scopeIsAll: false) == hideStamps)
     }
 
     @Test func failedMentionsRequestKeepsHiddenMentions() {
-        let hidden = ["X:mention": Fixtures.ago(days: 1), "GONE": Fixtures.ago(days: 1)]
+        let hideStamps = ["X:mention": Fixtures.ago(days: 1), "GONE": Fixtures.ago(days: 1)]
         let board = BoardBuilder.build(
             board: Fixtures.boardData(),
             mentions: MentionsResult(),
             now: Fixtures.now,
-            hidden: hidden
+            hideStamps: hideStamps
         )
-        #expect(pruned(hidden, board: board, mentionsLoaded: false) == ["X:mention": Fixtures.ago(days: 1)])
+        #expect(pruned(hideStamps, board: board, mentionsLoaded: false) == ["X:mention": Fixtures.ago(days: 1)])
     }
 
     private let strays = [
@@ -70,7 +70,7 @@ struct HiddenUpkeepTests {
             mentions: MentionsResult(),
             followUps: Fixtures.followUps(),
             now: Fixtures.now,
-            hidden: strays
+            hideStamps: strays
         )
         #expect(pruned(strays, board: board) == ["GONE": Fixtures.ago(days: 1)])
     }
@@ -83,7 +83,7 @@ struct HiddenUpkeepTests {
             mentions: MentionsResult(truncation: Truncation(shown: 20, total: 31)),
             followUps: followUps,
             now: Fixtures.now,
-            hidden: strays
+            hideStamps: strays
         )
         #expect(board.section(.maybe).truncation != nil)
         #expect(pruned(strays, board: board) == [

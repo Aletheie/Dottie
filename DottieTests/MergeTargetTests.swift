@@ -5,7 +5,7 @@ import Testing
 @Suite("Merge targets")
 struct MergeTargetTests {
     private func target(_ pr: PullRequestNode) -> MergeTarget {
-        MergeTarget(pr, priority: PriorityBranch.standard)
+        MergeTarget(pr, priorityBranchPrefix: PriorityBranch.defaultPrefix)
     }
 
     @Test(arguments: [
@@ -36,9 +36,9 @@ struct MergeTargetTests {
     }
 
     @Test func releaseStackedAndOtherBranches() {
-        #expect(target(Fixtures.pr("P", number: 1, base: "release/1.0")) == .release("release/1.0"))
+        #expect(target(Fixtures.pr("P", number: 1, base: "release/1.0")) == .intoRelease("release/1.0"))
         // A release branch stays one even while it has its own pull request open.
-        #expect(target(Fixtures.pr("P", number: 1, base: "release/1.0", stackedOn: 9)) == .release("release/1.0"))
+        #expect(target(Fixtures.pr("P", number: 1, base: "release/1.0", stackedOn: 9)) == .intoRelease("release/1.0"))
         #expect(target(Fixtures.pr("P", number: 1, base: "feat/menu", stackedOn: 7)) == .stacked(on: 7))
         #expect(target(Fixtures.pr("P", number: 1, base: "release-notes-fix", stackedOn: 7)) == .stacked(on: 7))
         #expect(target(Fixtures.pr("P", number: 1, base: "feat/menu")) == .branch("feat/menu"))
@@ -47,22 +47,22 @@ struct MergeTargetTests {
 
     @Test func pullRequestOutOfAReleaseBranchIsTheRelease() {
         let release = Fixtures.pr("P", number: 1, head: "release/v2.8.0", base: "production")
-        #expect(target(release) == .releaseOut("release/v2.8.0"))
+        #expect(target(release) == .fromRelease("release/v2.8.0"))
         #expect(target(release).isRelease)
         #expect(target(release).label(readyToMerge: false) == "release")
         // Known even when GitHub leaves the default branch out.
         var bare = release
         bare.repository = RepositoryRef(nameWithOwner: "acme/app")
-        #expect(target(bare) == .releaseOut("release/v2.8.0"))
+        #expect(target(bare) == .fromRelease("release/v2.8.0"))
     }
 
     @Test func theBranchIsWhateverTheUserSetUp() {
         let hotfix = Fixtures.pr("P", number: 1, base: "hotfix/12")
         #expect(target(hotfix) == .branch("hotfix/12"))
-        #expect(MergeTarget(hotfix, priority: "hotfix/") == .release("hotfix/12"))
+        #expect(MergeTarget(hotfix, priorityBranchPrefix: "hotfix/") == .intoRelease("hotfix/12"))
         // Empty turns the idea off.
         let release = Fixtures.pr("P", number: 1, head: "release/v2", base: "release/v1")
-        #expect(MergeTarget(release, priority: "") == .branch("release/v1"))
+        #expect(MergeTarget(release, priorityBranchPrefix: "") == .branch("release/v1"))
     }
 
     @Test func fieldsDecodeFromGitHubsShape() throws {
@@ -125,7 +125,7 @@ struct StackedAndReleaseTests {
     @Test func stackedPullRequestElsewhereJustSaysSo() {
         let stuck = Fixtures.pr("P3", number: 3, decision: .changesRequested, base: "feat/menu", stackedOn: 1)
         let board = board(mine: [stuck])
-        #expect(board.item(withID: "P3")?.kind == .fix)
+        #expect(board.item(withID: "P3")?.kind == .needsAuthor)
         #expect(board.item(withID: "P3")?.labelTexts == ["stacked on #1", "changes requested"])
         #expect(board.item(withID: "P3")?.isQueued == false)
         #expect(board.waitingCount == 1)

@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Notes")
 struct NotesTests {
-    @Test func aNumberedListBecomesOneTaskPerPoint() {
+    @Test func aNumberedListBecomesOneNotePerPoint() {
         let pasted = """
          1.
          #20 (cards): the last piece. It has a conflict,
@@ -12,7 +12,7 @@ struct NotesTests {
         2. #22 (question): unblocked.
         3) Run it through the pipeline
         """
-        #expect(Notes.tasks(in: pasted) == [
+        #expect(Notes.points(in: pasted) == [
             "#20 (cards): the last piece. It has a conflict, fixed once #21 is in.",
             "#22 (question): unblocked.",
             "Run it through the pipeline",
@@ -21,22 +21,22 @@ struct NotesTests {
 
     @Test func bulletsAndCheckboxesLoseTheirMarkers() {
         let pasted = "intro\n- one\n* two\n- [ ] three\n[x] four\n\nafter the list"
-        #expect(Notes.tasks(in: pasted) == ["intro", "one", "two", "three", "four", "after the list"])
+        #expect(Notes.points(in: pasted) == ["intro", "one", "two", "three", "four", "after the list"])
     }
 
-    @Test func plainLinesAreATaskEach() {
-        #expect(Notes.tasks(in: "  call noor \n\nsee #5 again\n") == ["call noor", "see #5 again"])
-        #expect(Notes.tasks(in: " \n ").isEmpty)
+    @Test func plainLinesAreAPointEach() {
+        #expect(Notes.points(in: "  call noor \n\nsee #5 again\n") == ["call noor", "see #5 again"])
+        #expect(Notes.points(in: " \n ").isEmpty)
     }
 
     @Test func aNumberInsideTheTextIsNotAMarker() {
-        #expect(Notes.tasks(in: "#34 waits\n2025. was a year") == ["#34 waits", "2025. was a year"])
+        #expect(Notes.points(in: "#34 waits\n2025. was a year") == ["#34 waits", "2025. was a year"])
     }
 
-    @Test func doneTasksLeaveAfterADay() {
-        let open = NoteTask(text: "open", createdAt: Fixtures.ago(days: 9))
-        let fresh = NoteTask(text: "fresh", createdAt: Fixtures.ago(days: 9), doneAt: Fixtures.ago(hours: 23))
-        let old = NoteTask(text: "old", createdAt: Fixtures.ago(days: 9), doneAt: Fixtures.ago(hours: 25))
+    @Test func doneNotesLeaveAfterADay() {
+        let open = Note(text: "open", createdAt: Fixtures.ago(days: 9))
+        let fresh = Note(text: "fresh", createdAt: Fixtures.ago(days: 9), doneAt: Fixtures.ago(hours: 23))
+        let old = Note(text: "old", createdAt: Fixtures.ago(days: 9), doneAt: Fixtures.ago(hours: 25))
         #expect(Notes.pruned([open, fresh, old], now: Fixtures.now) == [open, fresh])
     }
 
@@ -63,14 +63,14 @@ struct NotesTests {
             .appending(path: "DottieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "notes.json", directoryHint: .notDirectory)
-        let tasks = [
-            NoteTask(text: "one", createdAt: Fixtures.now),
-            NoteTask(text: "two", createdAt: Fixtures.now, doneAt: Fixtures.now),
+        let notes = [
+            Note(text: "one", createdAt: Fixtures.now),
+            Note(text: "two", createdAt: Fixtures.now, doneAt: Fixtures.now),
         ]
 
         #expect(NotesFile.load(from: file).isEmpty)
-        #expect(NotesFile.save(tasks, to: file))
-        #expect(NotesFile.load(from: file) == tasks)
+        #expect(NotesFile.save(notes, to: file))
+        #expect(NotesFile.load(from: file) == notes)
         let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
     }
@@ -83,25 +83,25 @@ struct NotesModelTests {
         AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
     }
 
-    @Test func tickingMovesATaskToDoneAndBack() throws {
+    @Test func tickingMovesANoteToDoneAndBack() throws {
         let model = model()
-        model.addTasks(from: "1. first\n2. second")
-        let first = try #require(model.openTasks.first)
+        model.addNotes(from: "1. first\n2. second")
+        let first = try #require(model.openNotes.first)
 
         model.setDone(true, for: first)
-        #expect(model.openTasks.map(\.text) == ["second"])
-        #expect(model.doneTasks.map(\.text) == ["first"])
+        #expect(model.openNotes.map(\.text) == ["second"])
+        #expect(model.doneNotes.map(\.text) == ["first"])
 
-        model.setDone(false, for: try #require(model.doneTasks.first))
-        #expect(model.openTasks.map(\.text) == ["first", "second"])
+        model.setDone(false, for: try #require(model.doneNotes.first))
+        #expect(model.openNotes.map(\.text) == ["first", "second"])
     }
 
     @Test func anEmptiedNoteIsDeleted() throws {
         let model = model()
-        model.addTasks(from: "first\nsecond")
-        model.setText("  changed ", for: try #require(model.openTasks.first))
-        model.setText(" ", for: try #require(model.openTasks.last))
-        #expect(model.tasks.map(\.text) == ["changed"])
+        model.addNotes(from: "first\nsecond")
+        model.setText("  changed ", for: try #require(model.openNotes.first))
+        model.setText(" ", for: try #require(model.openNotes.last))
+        #expect(model.notes.map(\.text) == ["changed"])
     }
 
     @Test func aBareNumberLeadsToTheBoardsRepositoryUnlessOneIsSet() throws {
@@ -159,15 +159,15 @@ struct PinTests {
 
     @Test func aKeptItemSaysWhereItIsNow() throws {
         let plain = Fixtures.board()
-        let live = try #require(plain.items(in: .fix).first)
+        let live = try #require(plain.items(in: .needsAuthor).first)
         var moved = live
-        moved.kind = .waiting
+        moved.kind = .withReviewers
 
         let board = Fixtures.board(pins: [Pin(moved)])
-        let kept = try #require(board.items(in: .waiting).first)
+        let kept = try #require(board.items(in: .withReviewers).first)
         #expect(kept.id == live.id)
         #expect(kept.labels.map(\.text) == ["now in Needs you"])
-        #expect(board.items(in: .fix).first?.isPinned == false)
+        #expect(board.items(in: .needsAuthor).first?.isPinned == false)
     }
 
     @Test func hidingAKeptItemOnlyTakesThePinAway() throws {

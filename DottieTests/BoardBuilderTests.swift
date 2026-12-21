@@ -22,19 +22,19 @@ struct BoardSectionTests {
 
     @Test func changesRequestedNeedsMe() throws {
         let item = try #require(board.item(withID: "M3"))
-        #expect(item.kind == .fix)
+        #expect(item.kind == .needsAuthor)
         #expect(item.labels == [ItemLabel(text: "changes requested", isAlert: true)])
     }
 
     @Test func approvedButConflictingNeedsMe() throws {
         let item = try #require(board.item(withID: "M4"))
-        #expect(item.kind == .fix)
+        #expect(item.kind == .needsAuthor)
         #expect(item.labels == [ItemLabel(text: "conflicts", isAlert: true), ItemLabel(text: "approved")])
     }
 
     @Test func reviewRequiredWaitsOnReviewerAndIsWorthANudge() throws {
         let item = try #require(board.item(withID: "M5"))
-        #expect(item.kind == .waiting)
+        #expect(item.kind == .withReviewers)
         #expect(item.labelTexts == ["waiting on bob", "idle, worth a nudge"])
         #expect(item.waitingText(now: Fixtures.now) == "idle 5 d")
     }
@@ -45,14 +45,14 @@ struct BoardSectionTests {
 
     @Test func approvedWithPendingChecksStaysWithReviewers() throws {
         let item = try #require(board.item(withID: "M7"))
-        #expect(item.kind == .waiting)
+        #expect(item.kind == .withReviewers)
         #expect(item.labelTexts == ["approved, checks running"])
     }
 
     @Test func everyPullRequestOfMineLandsInExactlyOneSection() {
         #expect(board.ids(in: .ready) == ["M1", "M2"])
-        #expect(board.ids(in: .fix) == ["M3", "M4"])
-        #expect(board.ids(in: .waiting) == ["M5", "M7"])
+        #expect(board.ids(in: .needsAuthor) == ["M3", "M4"])
+        #expect(board.ids(in: .withReviewers) == ["M5", "M7"])
         #expect(board.ids(in: .drafts) == ["M6"])
     }
 
@@ -155,7 +155,7 @@ struct BoardSectionTests {
         // 1 direct review + 2 mentions + 2 ready + 2 needing me.
         #expect(board.waitingCount == 7)
         #expect(board.count(for: .start) == 7)
-        #expect(board.count(for: .waiting) == 2)
+        #expect(board.count(for: .withReviewers) == 2)
         #expect(board.startSummary == nil)
     }
 
@@ -286,7 +286,7 @@ struct HiddenItemTests {
     @Test func hiddenItemLeavesListsRankingAndCounts() throws {
         let visible = Fixtures.board()
         let stamp = try #require(visible.item(withID: "A")?.hideStamp)
-        let board = Fixtures.board(hidden: ["A": stamp])
+        let board = Fixtures.board(hideStamps: ["A": stamp])
 
         #expect(board.item(withID: "A") == nil)
         #expect(board.waitingCount == visible.waitingCount - 1)
@@ -296,7 +296,7 @@ struct HiddenItemTests {
     }
 
     @Test func hiddenItemComesBackWhenItChanges() {
-        let board = Fixtures.board(hidden: ["A": Fixtures.ago(days: 30)])
+        let board = Fixtures.board(hideStamps: ["A": Fixtures.ago(days: 30)])
         #expect(board.item(withID: "A") != nil)
         #expect(board.hiddenIDs.isEmpty)
     }
@@ -312,7 +312,7 @@ struct HiddenItemTests {
             board: data,
             mentions: Fixtures.mentionsData(),
             now: Fixtures.now,
-            hidden: ["T6:mention": stamp]
+            hideStamps: ["T6:mention": stamp]
         )
         #expect(board.item(withID: "T6:mention") == nil)
         #expect(board.item(withID: "T6")?.kind == .ready)

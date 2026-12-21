@@ -62,8 +62,8 @@ struct ItemCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                if let note = item.note {
-                    Text(note)
+                if let reason = item.reason {
+                    Text(reason)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
