@@ -12,8 +12,10 @@ nonisolated enum BoardBuilder {
         followUps: FollowUpsData? = nil,
         releases: [PullRequestNode] = [],
         priorityBranch: String = PriorityBranch.standard,
+        twoApprovals: Set<String> = [],
         now: Date,
-        hidden: [String: Date] = [:]
+        hidden: [String: Date] = [:],
+        pins: [Pin] = []
     ) -> Board {
         let me = data.viewer?.login ?? ""
         let priority = PriorityBranch.tidy(priorityBranch)
@@ -47,10 +49,18 @@ nonisolated enum BoardBuilder {
         var fix: [BoardItem] = []
         var waiting: [BoardItem] = []
         var drafts: [BoardItem] = []
-        var withOthers: [PullRequestNode] = []
+        var settled: [(pr: PullRequestNode, feedback: Feedback)] = []
         var parents: [String: Int] = [:]
+        // What reviewers said on my pull requests comes with the follow-ups.
+        // Without a login there is no telling their words from mine.
+        var activity: [String: PullRequestNode] = [:]
+        for pr in followUps?.mine?.items ?? [] where !me.isEmpty {
+            if let id = pr.id { activity[id] = pr }
+        }
         for pr in unique(data.mine?.items ?? [], id: \.id) {
-            let state = PRState(pr)
+            let id = pr.id ?? ""
+            let feedback = activity[id].map { Feedback($0, me: me) }
+            let state = PRState(pr, feedback: feedback, approvalsWanted: twoApprovals.contains(id) ? 2 : 1)
             let target = MergeTarget(pr, priority: priority)
             if case .stacked(let parent) = target {
                 parents[stackKey(repo: pr.repoName, number: pr.shownNumber)] = parent
@@ -58,12 +68,14 @@ nonisolated enum BoardBuilder {
             if pr.isDraft == true {
                 drafts.append(draftItem(pr, state: state, target: target))
             } else if state.needsAuthor {
-                fix.append(fixItem(pr, state: state, target: target))
-            } else if state.readyToMerge {
-                ready.append(readyItem(pr, state: state, target: target))
+                fix.append(fixItem(pr, state: state, target: target, feedback: feedback))
             } else {
-                waiting.append(waitingItem(pr, state: state, target: target, now: now))
-                withOthers.append(pr)
+                if state.readyToMerge {
+                    ready.append(readyItem(pr, state: state, target: target))
+                } else {
+                    waiting.append(waitingItem(pr, state: state, target: target, now: now))
+                }
+                if let feedback { settled.append((pr, feedback)) }
             }
         }
         let mineTruncation = truncation(of: data.mine)
@@ -103,7 +115,7 @@ nonisolated enum BoardBuilder {
 
         let covered = reviewIDs.union(mentions.hits.map(\.nodeID))
         var guesses = followUps.map {
-            FollowUpFinder.find(in: $0, ownWaiting: withOthers, covered: covered, me: me, now: now)
+            FollowUpFinder.find(in: $0, own: settled, covered: covered, me: me, now: now)
         } ?? []
         // A release too long to read through: my commits may be further back than Dottie looked.
         guesses += openReleases
@@ -135,21 +147,51 @@ nonisolated enum BoardBuilder {
             sections[kind] = section
         }
 
+        for kind in Set(pins.map(\.kind)) {
+            guard var items = sections[kind]?.items else { continue }
+            for index in items.indices where pins.contains(where: { $0.isFor(items[index]) }) {
+                items[index].isPinned = true
+            }
+            sections[kind]?.items = items.filter(\.isPinned) + items.filter { !$0.isPinned }
+        }
+
         var board = Board(login: me, sections: sections, hiddenIDs: hiddenIDs, owners: owners)
         board.waitingCount = SectionKind.allCases
             .filter(\.countsAsWaiting)
             .reduce(0) { $0 + board.count(for: $1) }
         board.picks = picks(for: board, now: now)
+        // Added after the ranking: a pin that outlived its place on the list is nothing to act on.
+        keep(pins, on: &board)
         return board
+    }
+
+    private static func keep(_ pins: [Pin], on board: inout Board) {
+        for kind in SectionKind.allCases {
+            let present = board.items(in: kind)
+            let kept = pins.filter { pin in
+                pin.kind == kind && !board.hiddenIDs.contains(pin.id) && !present.contains(where: pin.isFor)
+            }
+            guard !kept.isEmpty else { continue }
+            let leftovers = kept.map { pin in
+                pin.keptItem(nowIn: SectionKind.allCases.first { other in
+                    other != kind && board.items(in: other).contains { $0.id == pin.id }
+                })
+            }
+            let pinned = present.filter(\.isPinned)
+            board.sections[kind, default: BoardSection()].items =
+                pinned + leftovers + present.filter { !$0.isPinned }
+        }
     }
 
     // MARK: - Ranking
 
     /// A higher score comes first. Waiting adds to it day by day, up to a cap: a review request
-    /// passes a pull request that's ready to merge after two and a half days, a mention after five,
-    /// and a team request never passes any of them.
+    /// passes a reviewer's open comments after a day, a pull request that's ready to merge after
+    /// two and a half days, a mention after five, and a team request never passes any of them.
     private enum Score {
         static let merge: Double = 95
+        /// Reviewers are in the middle of it and often an answer is all that's left before the merge.
+        static let answer: Double = 85
         static let review: Double = 80
         static let changesRequested: Double = 80
         static let broken: Double = 72
@@ -188,7 +230,10 @@ nonisolated enum BoardBuilder {
             )
         }
         scored += board.items(in: .fix).map { item in
-            pick(
+            if let state = item.state, state.needsOnlyAnswers {
+                return pick(item, score: Score.answer, verb: "Answer", reason: answerReason(state))
+            }
+            return pick(
                 item,
                 score: item.state?.changesRequested == true ? Score.changesRequested : Score.broken,
                 verb: "Fix",
@@ -213,7 +258,8 @@ nonisolated enum BoardBuilder {
         }
 
         if scored.isEmpty {
-            return board.items(in: .assigned).prefix(fallbackPickLimit).map { item in
+            // An issue with a pull request already open for it has been picked up.
+            return board.items(in: .assigned).filter { !$0.isInProgress }.prefix(fallbackPickLimit).map { item in
                 Pick(item: item, score: 0, verb: "Pick up", reason: "Assigned to you, last activity \(wait(item)) ago.")
             }
         }
@@ -235,8 +281,21 @@ nonisolated enum BoardBuilder {
         }
     }
 
+    private static func answerReason(_ state: PRState) -> String {
+        let one = state.openComments == 1
+        let comments = "\(state.openComments) \(one ? "comment" : "comments") from \(Person.list(state.commenters))"
+        if state.approved {
+            return "Approved, with \(comments) to answer first."
+        }
+        return "\(comments) \(one ? "is" : "are") waiting for your answer."
+    }
+
     private static func mergeReason(_ item: BoardItem) -> String {
-        let start = item.state?.passed == true ? "Approved and checks passed." : "Approved."
+        let approval = (item.state?.approvals ?? 0) > 1 ? "\(item.state?.approvals ?? 0) approvals" : "Approved"
+        let start = item.state?.passed == true ? "\(approval) and checks passed." : "\(approval)."
+        if let who = item.state?.noteFrom {
+            return "\(start) \(who) left a note with the approval."
+        }
         if case .branch(let name) = item.target {
             return "\(start) Merges into \(name)."
         }
@@ -288,17 +347,30 @@ nonisolated enum BoardBuilder {
     }
 
     private static func readyItem(_ pr: PullRequestNode, state: PRState, target: MergeTarget) -> BoardItem {
-        var labels = [ItemLabel(text: "approved")]
+        var labels = [ItemLabel(text: state.approvalLabel)]
         if state.passed { labels.append(ItemLabel(text: "checks passed")) }
         if state.behind { labels.append(ItemLabel(text: "branch out of date")) }
+        if let who = state.noteFrom { labels.append(ItemLabel(text: "note from \(who)")) }
         appendUnresolved(state, to: &labels)
         return item(for: pr, kind: .ready, since: lastActivity(pr), labels: labels, state: state, target: target)
     }
 
-    private static func fixItem(_ pr: PullRequestNode, state: PRState, target: MergeTarget) -> BoardItem {
+    private static func fixItem(
+        _ pr: PullRequestNode,
+        state: PRState,
+        target: MergeTarget,
+        feedback: Feedback?
+    ) -> BoardItem {
         var labels = state.reasons.map { ItemLabel(text: $0, isAlert: true) }
+        if state.approved { labels.append(ItemLabel(text: state.approvalLabel)) }
         appendUnresolved(state, to: &labels)
-        return item(for: pr, kind: .fix, since: lastActivity(pr), labels: labels, state: state, target: target)
+        // With nothing else wrong, the wait is the reviewer's, counted from the oldest open comment.
+        let since = state.needsOnlyAnswers ? feedback?.commentsSince ?? lastActivity(pr) : lastActivity(pr)
+        var item = item(for: pr, kind: .fix, since: since, labels: labels, state: state, target: target)
+        if let said = feedback?.remarks.last(where: { $0.text != nil }), let text = said.text {
+            item.quote = "\(said.who): \(text)"
+        }
+        return item
     }
 
     private static func waitingItem(
@@ -310,6 +382,9 @@ nonisolated enum BoardBuilder {
         var labels: [ItemLabel] = []
         if state.inMergeQueue {
             labels.append(ItemLabel(text: "in the merge queue"))
+        } else if !state.enoughApprovals {
+            labels.append(ItemLabel(text: "\(state.approvals) of \(state.approvalsWanted) approvals"))
+            if state.pending { labels.append(ItemLabel(text: "checks running")) }
         } else if state.approved && state.pending {
             labels.append(ItemLabel(text: "approved, checks running"))
         } else if state.approved {
@@ -323,6 +398,8 @@ nonisolated enum BoardBuilder {
             labels.append(ItemLabel(text: "waiting on \(names)\(more)"))
         } else if !state.approved && !state.reviewed {
             labels.append(ItemLabel(text: "no reviewer"))
+        } else if !state.enoughApprovals {
+            labels.append(ItemLabel(text: "nobody else is asked"))
         }
         let since = lastActivity(pr)
         if now.timeIntervalSince(since) >= nudgeAfter {
@@ -340,6 +417,19 @@ nonisolated enum BoardBuilder {
     private static func assignedItem(_ issue: IssueNode) -> BoardItem {
         let names = (issue.labels?.items ?? []).compactMap(\.name).prefix(2)
         return item(for: issue, kind: .assigned, labels: names.map { ItemLabel(text: $0) })
+    }
+
+    /// The pull request that will close an issue: an open one if there is any, else a merged one
+    /// whose issue stays open until the change reaches the default branch.
+    private static func pullLabel(_ issue: IssueNode) -> (label: ItemLabel, isOpen: Bool)? {
+        let pulls = (issue.pulls?.items ?? []).filter { $0.number != nil }
+        if let open = pulls.first(where: { $0.state == "OPEN" }), let number = open.number {
+            return (ItemLabel(text: open.isDraft == true ? "draft PR #\(number)" : "in PR #\(number)"), true)
+        }
+        if let merged = pulls.last(where: { $0.state == "MERGED" }), let number = merged.number {
+            return (ItemLabel(text: "PR #\(number) merged"), false)
+        }
+        return nil
     }
 
     private static func assignedPullItem(_ pr: PullRequestNode, priority: String) -> BoardItem {
@@ -372,6 +462,7 @@ nonisolated enum BoardBuilder {
             author: followUp.author,
             since: followUp.since,
             updatedAt: followUp.updatedAt,
+            quote: followUp.quote,
             note: followUp.reason
         )
     }
@@ -430,7 +521,8 @@ nonisolated enum BoardBuilder {
     }
 
     private static func item(for issue: IssueNode, kind: SectionKind, labels: [ItemLabel]) -> BoardItem {
-        BoardItem(
+        let pull = pullLabel(issue)
+        return BoardItem(
             id: issue.id ?? "",
             kind: kind,
             title: issue.shownTitle,
@@ -440,7 +532,8 @@ nonisolated enum BoardBuilder {
             author: issue.authorLogin,
             since: issue.updatedAt ?? issue.createdAt ?? .distantPast,
             updatedAt: issue.updatedAt,
-            labels: labels
+            labels: (pull.map { [$0.label] } ?? []) + labels,
+            isInProgress: pull?.isOpen == true
         )
     }
 
