@@ -29,7 +29,7 @@ struct BoardSectionTests {
     @Test func approvedButConflictingNeedsMe() throws {
         let item = try #require(board.item(withID: "M4"))
         #expect(item.kind == .fix)
-        #expect(item.labels == [ItemLabel(text: "conflicts", isAlert: true)])
+        #expect(item.labels == [ItemLabel(text: "conflicts", isAlert: true), ItemLabel(text: "approved")])
     }
 
     @Test func reviewRequiredWaitsOnReviewerAndIsWorthANudge() throws {

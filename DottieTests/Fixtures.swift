@@ -65,8 +65,12 @@ enum Fixtures {
 
     // MARK: - Follow-ups
 
-    static func said(_ login: String, at time: Date, bot: Bool = false) -> ActivityNode {
-        ActivityNode(author: ActorRef(typename: bot ? "Bot" : "User", login: login), createdAt: time)
+    static func said(_ login: String, at time: Date, bot: Bool = false, note: String? = nil) -> ActivityNode {
+        ActivityNode(author: ActorRef(typename: bot ? "Bot" : "User", login: login), createdAt: time, note: note)
+    }
+
+    static func review(_ login: String, _ state: ReviewState, at time: Date, note: String? = nil) -> ActivityNode {
+        ActivityNode(author: ActorRef(typename: "User", login: login), submittedAt: time, state: state, note: note)
     }
 
     static func thread(openedBy opener: String, lastBy latest: String, at time: Date, resolved: Bool = false) -> ThreadNode {
@@ -86,12 +90,15 @@ enum Fixtures {
         myReview: ReviewState? = nil,
         reviewedAt: Date = ago(days: 2),
         lastCommit: Date? = nil,
+        broughtUpToDate: Date? = nil,
         comments: [ActivityNode] = [],
         threads: [ThreadNode] = [],
         assignees: [String] = []
     ) -> PullRequestNode {
         var node = pr(id, number: number, author: author, draft: draft)
-        node.commits = Connection([CommitNode(commit: CommitRef(committedDate: lastCommit))])
+        node.commits = Connection([CommitNode(commit: CommitRef(committedDate: lastCommit))] + (broughtUpToDate.map {
+            [CommitNode(commit: CommitRef(committedDate: $0, parents: ParentCount(totalCount: 2)))]
+        } ?? []))
         node.viewerLatestReview = myReview.map { ActivityNode(submittedAt: reviewedAt, state: $0) }
         node.comments = Connection(comments)
         node.recentThreads = Connection(threads)
@@ -100,15 +107,31 @@ enum Fixtures {
     }
 
     /// What was said on one of my own pull requests, as the follow-ups request reports it.
+    /// - Parameters:
+    ///   - broughtUpToDate: a merge commit on top of my last change.
+    ///   - verdicts: each reviewer's latest approval or request for changes.
+    ///   - reviews: each reviewer's latest review of any kind.
+    ///   - repliedInReview: my last answer in a review thread.
     static func activity(
         _ id: String,
-        lastCommit: Date,
+        lastCommit: Date = ago(days: 2),
+        broughtUpToDate: Date? = nil,
         comments: [ActivityNode] = [],
-        threads: [ThreadNode] = []
+        threads: [ThreadNode] = [],
+        verdicts: [ActivityNode] = [],
+        reviews: [ActivityNode] = [],
+        repliedInReview: Date? = nil
     ) -> PullRequestNode {
-        PullRequestNode(
+        var commits = [CommitNode(commit: CommitRef(committedDate: lastCommit, parents: ParentCount(totalCount: 1)))]
+        if let broughtUpToDate {
+            commits.append(CommitNode(commit: CommitRef(committedDate: broughtUpToDate, parents: ParentCount(totalCount: 2))))
+        }
+        return PullRequestNode(
             id: id,
-            commits: Connection([CommitNode(commit: CommitRef(committedDate: lastCommit))]),
+            commits: Connection(commits),
+            viewerLatestReview: repliedInReview.map { ActivityNode(submittedAt: $0, state: .commented) },
+            latestReviews: Connection(reviews),
+            verdicts: Connection(verdicts),
             comments: Connection(comments),
             recentThreads: Connection(threads)
         )
@@ -180,7 +203,8 @@ enum Fixtures {
         assignees: [String] = [],
         labels: [String] = [],
         updated: Date = ago(days: 1),
-        comments: [ActivityNode] = []
+        comments: [ActivityNode] = [],
+        pulls: [PullRequestStub] = []
     ) -> IssueNode {
         IssueNode(
             id: id,
@@ -193,7 +217,8 @@ enum Fixtures {
             author: author.map { UserRef(login: $0) },
             assignees: Connection(assignees.map { UserRef(login: $0) }),
             labels: Connection(labels.map { LabelRef(name: $0) }),
-            comments: Connection(comments)
+            comments: Connection(comments),
+            pulls: Connection(pulls)
         )
     }
 
@@ -307,8 +332,14 @@ enum Fixtures {
         )
     }
 
-    static func board(hidden: [String: Date] = [:]) -> Board {
-        BoardBuilder.build(board: boardData(), mentions: mentionsData(), now: now, hidden: hidden)
+    static func board(hidden: [String: Date] = [:], pins: [Pin] = []) -> Board {
+        BoardBuilder.build(
+            board: boardData(),
+            mentions: MentionFinder.result(in: mentionsData(), me: me),
+            now: now,
+            hidden: hidden,
+            pins: pins
+        )
     }
 }
 
@@ -320,6 +351,7 @@ extension BoardBuilder {
         followUps: FollowUpsData? = nil,
         releases: [PullRequestNode] = [],
         priorityBranch: String = PriorityBranch.standard,
+        twoApprovals: Set<String> = [],
         now: Date,
         hidden: [String: Date] = [:]
     ) -> Board {
@@ -331,6 +363,7 @@ extension BoardBuilder {
             followUps: followUps,
             releases: releases,
             priorityBranch: priorityBranch,
+            twoApprovals: twoApprovals,
             now: now,
             hidden: hidden
         )

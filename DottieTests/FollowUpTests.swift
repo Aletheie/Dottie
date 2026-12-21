@@ -20,6 +20,10 @@ struct MaybeTests {
         )
     }
 
+    private func approved(_ id: String, _ number: Int) -> PullRequestNode {
+        Fixtures.pr(id, number: number, decision: .approved, checks: "SUCCESS")
+    }
+
     private func reasons(_ board: Board) -> [String: String] {
         Dictionary(uniqueKeysWithValues: board.items(in: .maybe).map { ($0.id, $0.note ?? "") })
     }
@@ -97,41 +101,135 @@ struct MaybeTests {
         #expect(board(followUps: Fixtures.followUps(reviewed: [stale])).items(in: .maybe).isEmpty)
     }
 
+    @Test func bringingABranchUpToDateIsNotANewCommit() {
+        let merged = Fixtures.followed(
+            "F1", number: 70, myReview: .changesRequested,
+            lastCommit: Fixtures.ago(days: 4), broughtUpToDate: Fixtures.ago(hours: 5)
+        )
+        #expect(board(followUps: Fixtures.followUps(reviewed: [merged])).items(in: .maybe).isEmpty)
+    }
+
     // MARK: My own pull requests
 
-    @Test func remarksOnMyPullRequestAfterMyLastChange() {
+    @Test func commentsOnMyPullRequestAfterMyLastChange() {
         let waiting = Fixtures.pr("W", number: 80, decision: .reviewRequired, reviewers: ["bob"])
-        let alsoWaiting = Fixtures.pr("W2", number: 81, decision: .reviewRequired, reviewers: ["bob"])
-        let answered = Fixtures.pr("W3", number: 82, decision: .reviewRequired, reviewers: ["bob"])
-        let ready = Fixtures.pr("R", number: 83, decision: .approved, checks: "SUCCESS")
+        let answered = Fixtures.pr("W2", number: 81, decision: .reviewRequired, reviewers: ["bob"])
+        let ready = Fixtures.pr("R", number: 82, decision: .approved, checks: "SUCCESS")
         let said = Fixtures.followUps(mine: [
-            Fixtures.activity("W", lastCommit: Fixtures.ago(days: 2), threads: [
-                Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(hours: 20)),
-                Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(hours: 4)),
-                // Before my last commit: I answered that one with code.
-                Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(days: 3)),
-                Fixtures.thread(openedBy: "lint[bot]", lastBy: "lint[bot]", at: Fixtures.ago(hours: 1)),
+            Fixtures.activity("W", comments: [
+                Fixtures.said("ci-bot[bot]", at: Fixtures.ago(hours: 9), bot: true),
+                Fixtures.said("dave", at: Fixtures.ago(hours: 7), note: "Does this also cover the old carts"),
             ]),
-            Fixtures.activity("W2", lastCommit: Fixtures.ago(days: 2), comments: [
-                Fixtures.said("dave", at: Fixtures.ago(hours: 7)),
-            ]),
-            Fixtures.activity("W3", lastCommit: Fixtures.ago(days: 2), comments: [
+            Fixtures.activity("W2", comments: [
                 Fixtures.said("dave", at: Fixtures.ago(hours: 7)),
                 Fixtures.said(Fixtures.me, at: Fixtures.ago(hours: 6)),
             ]),
-            // Ready to merge is already my move; no need to guess.
-            Fixtures.activity("R", lastCommit: Fixtures.ago(days: 2), comments: [
-                Fixtures.said("dave", at: Fixtures.ago(hours: 7)),
+            Fixtures.activity("R", comments: [
+                Fixtures.said("dave", at: Fixtures.ago(hours: 8)),
+                Fixtures.said("erin", at: Fixtures.ago(hours: 3)),
             ]),
         ])
-        let board = board(mine: [waiting, alsoWaiting, answered, ready], followUps: said)
+        let board = board(mine: [waiting, answered, ready], followUps: said)
 
         #expect(reasons(board) == [
-            "W:maybe": "2 review comments came after your last change.",
-            "W2:maybe": "dave commented after your last change.",
+            "W:maybe": "dave commented after your last change.",
+            "R:maybe": "2 comments came after your last change.",
         ])
-        #expect(board.item(withID: "W:maybe")?.since == Fixtures.ago(hours: 20))
+        #expect(board.item(withID: "W:maybe")?.quote == "Does this also cover the old carts")
+        #expect(board.item(withID: "R:maybe")?.since == Fixtures.ago(hours: 8))
         #expect(board.item(withID: "W")?.kind == .waiting)
+        #expect(board.item(withID: "R")?.kind == .ready)
+    }
+
+    @Test func approvalThatAsksForSomething() throws {
+        let noted = Fixtures.pr("N", number: 80, decision: .approved, checks: "SUCCESS", reviews: [.approved])
+        let plain = Fixtures.pr("P", number: 81, decision: .approved, checks: "SUCCESS", reviews: [.approved])
+        let said = Fixtures.followUps(mine: [
+            Fixtures.activity("N", verdicts: [
+                Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 4), note: "Fine, but rename the flag first"),
+            ]),
+            // An approval that only signs off decodes without a note.
+            Fixtures.activity("P", verdicts: [Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 4))]),
+        ])
+        let board = board(mine: [noted, plain], followUps: said)
+
+        #expect(reasons(board) == ["N:maybe": "bob approved with a note."])
+        let guess = try #require(board.item(withID: "N:maybe"))
+        #expect(guess.quote == "Fine, but rename the flag first")
+        #expect(guess.since == Fixtures.ago(hours: 4))
+
+        let item = try #require(board.item(withID: "N"))
+        #expect(item.kind == .ready)
+        #expect(item.labelTexts == ["approved", "checks passed", "note from bob"])
+        let pick = try #require(board.picks.first { $0.item.id == "N" })
+        #expect(pick.reason == "Approved and checks passed. bob left a note with the approval.")
+        #expect(board.item(withID: "P")?.labelTexts == ["approved", "checks passed"])
+    }
+
+    @Test func commentRightAfterApprovingCountsAsItsNote() {
+        let approval = Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 4))
+        let said = Fixtures.followUps(mine: [
+            Fixtures.activity("A", comments: [
+                Fixtures.said("bob", at: Fixtures.ago(hours: 3.9), note: "Hold this until the copy is final, please"),
+            ], verdicts: [approval]),
+            Fixtures.activity("B", comments: [
+                Fixtures.said("bob", at: Fixtures.ago(hours: 3.9), note: "Thanks for the quick turnaround!"),
+            ], verdicts: [approval]),
+            // Said before approving: the approval settled it.
+            Fixtures.activity("C", comments: [
+                Fixtures.said("bob", at: Fixtures.ago(hours: 20), note: "On my list for this week"),
+            ], verdicts: [approval]),
+        ])
+        let board = board(mine: [approved("A", 80), approved("B", 81), approved("C", 82)], followUps: said)
+
+        #expect(reasons(board) == ["A:maybe": "bob approved with a note."])
+        #expect(board.item(withID: "A:maybe")?.quote == "Hold this until the copy is final, please")
+        #expect(board.item(withID: "A")?.labelTexts.contains("note from bob") == true)
+    }
+
+    @Test func onlyAChangeOrAReplyAnswersANote() {
+        let note = Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 6), note: "One nit about the naming")
+        let said = Fixtures.followUps(mine: [
+            Fixtures.activity("Merged", broughtUpToDate: Fixtures.ago(hours: 1), verdicts: [note]),
+            Fixtures.activity("Pushed", lastCommit: Fixtures.ago(hours: 2), verdicts: [note]),
+            Fixtures.activity("Replied", comments: [Fixtures.said(Fixtures.me, at: Fixtures.ago(hours: 2))], verdicts: [note]),
+            Fixtures.activity("InThread", verdicts: [note], repliedInReview: Fixtures.ago(hours: 2)),
+        ])
+        let board = board(
+            mine: [approved("Merged", 80), approved("Pushed", 81), approved("Replied", 82), approved("InThread", 83)],
+            followUps: said
+        )
+        #expect(board.ids(in: .maybe) == ["Merged:maybe"])
+    }
+
+    @Test func reviewWithWordsButNoVerdict() {
+        let waiting = Fixtures.pr("W", number: 80, decision: .reviewRequired, reviewers: ["bob"])
+        let said = Fixtures.followUps(mine: [
+            Fixtures.activity("W", reviews: [
+                Fixtures.review("dave", .commented, at: Fixtures.ago(hours: 5), note: "Shouldn't the worker do this?"),
+                // Only a wrapper around review comments; the threads speak for it.
+                Fixtures.review("erin", .commented, at: Fixtures.ago(hours: 4)),
+            ]),
+        ])
+        let board = board(mine: [waiting], followUps: said)
+        #expect(reasons(board) == ["W:maybe": "dave commented after your last change."])
+        #expect(board.item(withID: "W:maybe")?.quote == "Shouldn't the worker do this?")
+    }
+
+    @Test func pullRequestThatNeedsMeIsNotAGuessToo() throws {
+        let approved = Fixtures.pr("X", number: 80, decision: .approved, checks: "SUCCESS")
+        let said = Fixtures.followUps(mine: [
+            Fixtures.activity(
+                "X",
+                threads: [Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(hours: 6))],
+                verdicts: [Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 6), note: "Two small things inline")]
+            ),
+        ])
+        let board = board(mine: [approved], followUps: said)
+        #expect(board.items(in: .maybe).isEmpty)
+        let item = try #require(board.item(withID: "X"))
+        #expect(item.kind == .fix)
+        #expect(item.quote == "bob: Two small things inline")
     }
 
     // MARK: What stays out
