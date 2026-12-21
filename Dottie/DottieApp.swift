@@ -66,6 +66,11 @@ struct DottieCommands: Commands {
                 Task { await model.refresh() }
             }
             .keyboardShortcut("r")
+            Button(model.showsNotes ? "Hide Notes" : "Show Notes") {
+                model.showMainWindow()
+                model.showsNotes.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()
         }
         CommandGroup(before: .windowList) {

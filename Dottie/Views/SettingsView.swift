@@ -54,6 +54,8 @@ private struct ListSettings: View {
     @State private var limitsOwners = false
     @State private var branchText = ""
     @FocusState private var branchFocused: Bool
+    @State private var notesRepositoryText = ""
+    @FocusState private var notesRepositoryFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -71,7 +73,20 @@ private struct ListSettings: View {
             Section {
                 Toggle("Show what might be waiting on you", isOn: $model.showsMaybe)
             } footer: {
-                SettingsNote("The Maybe list: replies after your comments, new commits after your review. Dottie guesses these, so they never count as waiting.")
+                SettingsNote("The Maybe list: approvals that come with a note, replies after your comments, new commits after your review. Dottie guesses these, so they never count as waiting.")
+            }
+
+            Section {
+                TextField(
+                    "Repository for notes",
+                    text: $notesRepositoryText,
+                    prompt: Text(model.board.commonRepository ?? "owner/name")
+                )
+                .focused($notesRepositoryFocused)
+                .autocorrectionDisabled()
+                .onSubmit { model.setNotesRepository(notesRepositoryText) }
+            } footer: {
+                SettingsNote("Where a bare number like #123 in a note leads. Leave it empty and Dottie uses the repository most of your board is about.")
             }
 
             Section {
@@ -108,13 +123,18 @@ private struct ListSettings: View {
         .onAppear {
             limitsOwners = !model.scope.isAll
             branchText = model.priorityBranch
+            notesRepositoryText = model.notesRepository
         }
         // A text field has no single moment of being done: the branch is also saved
         // when the field loses focus and when the pane closes.
         .onChange(of: branchFocused) {
             if !branchFocused { model.setPriorityBranch(branchText) }
         }
+        .onChange(of: notesRepositoryFocused) {
+            if !notesRepositoryFocused { model.setNotesRepository(notesRepositoryText) }
+        }
         .onDisappear {
+            model.setNotesRepository(notesRepositoryText)
             model.setPriorityBranch(branchText)
         }
         .onChange(of: limitsOwners) {

@@ -35,6 +35,16 @@ struct MainWindow: View {
                 .help("Hide until something changes")
                 .disabled(model.selectedItem == nil)
             }
+            ToolbarItem {
+                let isPinned = model.selectedItem.map(model.isPinned) ?? false
+                Button {
+                    model.togglePinOfSelectedItem()
+                } label: {
+                    Label(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin")
+                }
+                .help(isPinned ? "Unpin" : "Keep on this list until unpinned")
+                .disabled(model.selectedItem == nil)
+            }
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 Button {
@@ -45,6 +55,19 @@ struct MainWindow: View {
                 }
                 .help("Refresh")
             }
+            ToolbarSpacer(.fixed)
+            ToolbarItem {
+                Button {
+                    model.showsNotes.toggle()
+                } label: {
+                    Label("Notes", systemImage: "checklist")
+                }
+                .help(model.showsNotes ? "Hide notes" : "Show notes")
+            }
+        }
+        .inspector(isPresented: $model.showsNotes) {
+            NotesPanel()
+                .inspectorColumnWidth(min: 250, ideal: 310, max: 440)
         }
         .onChange(of: model.filterFocusRequests) {
             filterFocused = true
@@ -62,6 +85,14 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 
 #Preview("Start here") {
     window(PreviewData.model())
+}
+
+#Preview("Notes") {
+    window(PreviewData.model(showsNotes: true), width: 1100)
+}
+
+#Preview("A pinned leftover") {
+    window(PreviewData.model(selection: .reviewDirect, pinsLeftover: true))
 }
 
 #Preview("A list") {

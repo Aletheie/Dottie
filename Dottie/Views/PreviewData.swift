@@ -8,22 +8,46 @@ enum PreviewData {
     static func model(
         warnings: [String] = [],
         selection: SectionKind = .start,
-        selectsFirstItem: Bool = false
+        selectsFirstItem: Bool = false,
+        showsNotes: Bool = false,
+        pinsLeftover: Bool = false
     ) -> AppModel {
         let model = AppModel.sample(
             board: board,
             mentions: mentions,
             followUps: followUps,
             releases: releases,
+            twoApprovals: ["PR406"],
+            pins: pinsLeftover ? [leftoverPin] : [],
+            tasks: tasks,
             now: now,
             warnings: warnings,
             selection: selection
         )
+        model.showsNotes = showsNotes
         if selectsFirstItem {
             model.selectedItemID = model.visibleItems.first?.id
         }
         return model
     }
+
+    private static let leftoverPin = Pin(BoardItem(
+        id: "PR388",
+        kind: .reviewDirect,
+        title: "fix(cart): keep the coupon after a reload",
+        url: URL(string: "https://github.com/acme/storefront/pull/388"),
+        repo: "acme/storefront",
+        number: 388,
+        author: "noor",
+        since: ago(days: 6)
+    ))
+
+    private static let tasks = [
+        NoteTask(text: "#412 (filters): resolve the conflict once #409 is in main", createdAt: ago(hours: 5)),
+        NoteTask(text: "Ask lena for a second review of acme/checkout#77", createdAt: ago(hours: 5)),
+        NoteTask(text: "Write up the search follow-up promised on #398", createdAt: ago(hours: 2)),
+        NoteTask(text: "Update the issue text of #401", createdAt: ago(days: 1), doneAt: ago(hours: 3)),
+    ]
 
     static func emptyModel() -> AppModel {
         AppModel.sample(board: BoardData(viewer: UserRef(login: me)), now: now)
@@ -43,6 +67,7 @@ enum PreviewData {
         repo: String = "acme/storefront",
         author: String = me,
         decision: ReviewState? = .reviewRequired,
+        approvals: Int? = nil,
         checks: String? = "SUCCESS",
         mergeable: String = "MERGEABLE",
         draft: Bool = false,
@@ -69,7 +94,9 @@ enum PreviewData {
             reviewRequests: Connection(reviewers.map {
                 ReviewRequestNode(requestedReviewer: UserRef(login: $0))
             }),
-            latestOpinionatedReviews: Connection(),
+            latestOpinionatedReviews: Connection(
+                (0..<(approvals ?? (decision == .approved ? 1 : 0))).map { _ in ReviewNode(state: .approved) }
+            ),
             reviewThreads: Connection((0..<unresolved).map { _ in ThreadNode(isResolved: false) }),
             timelineItems: Connection(askedMe.map {
                 [TimelineNode(createdAt: $0, requestedReviewer: UserRef(login: me))]
@@ -85,6 +112,7 @@ enum PreviewData {
         repo: String = "acme/storefront",
         author: String = me,
         labels: [String] = [],
+        pull: Int? = nil,
         updated: Date
     ) -> IssueNode {
         IssueNode(
@@ -97,7 +125,8 @@ enum PreviewData {
             repository: RepositoryRef(nameWithOwner: repo),
             author: UserRef(login: author),
             assignees: Connection([UserRef(login: me)]),
-            labels: Connection(labels.map { LabelRef(name: $0) })
+            labels: Connection(labels.map { LabelRef(name: $0) }),
+            pulls: Connection(pull.map { [PullRequestStub(number: $0, state: "OPEN")] } ?? [])
         )
     }
 
@@ -114,19 +143,23 @@ enum PreviewData {
             pr(430, "Bump the linter and fix what it finds", author: "lena", updated: ago(hours: 20), askedMe: nil),
         ]),
         mine: SearchResult([
-            pr(398, "Show prices with the visitor's currency", decision: .approved, updated: ago(hours: 1)),
+            pr(398, "Show prices with the visitor's currency", decision: .approved, approvals: 2, updated: ago(hours: 1)),
             pr(399, "Show taxes next to the converted price", decision: .approved, base: "feat/currency",
                stackedOn: 398, updated: ago(hours: 1)),
             pr(401, "feat(orders): paginate the order history", decision: .changesRequested, unresolved: 2, updated: ago(hours: 9)),
             pr(377, "chore: move checkout to the new payments client", decision: .approved, mergeable: "CONFLICTING",
                updated: ago(days: 2)),
+            pr(403, "Remember the last used filters", decision: .approved, unresolved: 1, updated: ago(hours: 3)),
             pr(405, "Add a health check to the worker", repo: "acme/hooks", reviewers: ["noor"],
                updated: ago(days: 4)),
+            pr(406, "Log slow queries in the worker", repo: "acme/hooks", decision: .approved, reviewers: ["ivo"],
+               updated: ago(hours: 6)),
             pr(409, "Try streaming for the export endpoint", draft: true, updated: ago(days: 1)),
         ]),
         assigned: SearchResult([
             issue(350, "Search misses products with accents in their name", author: "lena", labels: ["bug"],
                   updated: ago(days: 2)),
+            issue(362, "Show prices in the visitor's currency", author: "noor", pull: 398, updated: ago(days: 3)),
             issue(288, "Write down how refunds are rounded", updated: ago(days: 12)),
         ]),
         created: SearchResult([
@@ -157,10 +190,37 @@ enum PreviewData {
                 ActivityNode(author: ActorRef(typename: "User", login: "lena"), createdAt: ago(hours: 26)),
             ])
         )
+        // What reviewers left on my own pull requests: an approval that asks for something,
+        // and a review comment nobody has answered.
+        let noted = PullRequestNode(
+            id: "PR398",
+            commits: Connection([CommitNode(commit: CommitRef(committedDate: ago(days: 1)))]),
+            verdicts: Connection([
+                ActivityNode(
+                    author: ActorRef(typename: "User", login: "lena"),
+                    submittedAt: ago(hours: 2),
+                    state: .approved,
+                    note: "Looks good. One thing before you merge: can the rates come from the cache?"
+                ),
+            ])
+        )
+        let commented = PullRequestNode(
+            id: "PR403",
+            commits: Connection([CommitNode(commit: CommitRef(committedDate: ago(days: 1)))]),
+            recentThreads: Connection([
+                ThreadNode(
+                    isResolved: false,
+                    latest: Connection([
+                        ActivityNode(author: ActorRef(typename: "User", login: "noor"), createdAt: ago(hours: 3)),
+                    ])
+                ),
+            ])
+        )
         return FollowUpsData(
             reviewed: SearchResult([reviewed]),
             involved: SearchResult([assigned]),
-            talked: SearchResult([talked])
+            talked: SearchResult([talked]),
+            mine: SearchResult([noted, commented])
         )
     }()
 
