@@ -62,13 +62,14 @@ struct ItemCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                if let quote = item.quote, !quote.isEmpty {
-                    QuoteText(text: quote)
-                } else if let note = item.note {
+                if let note = item.note {
                     Text(note)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
+                }
+                if let quote = item.quote, !quote.isEmpty {
+                    QuoteText(text: quote)
                 }
 
                 if !item.labels.isEmpty {
@@ -180,7 +181,19 @@ private struct SelectableCard: ViewModifier {
                 Button("Open in browser") {
                     model.open(item)
                 }
-                Button("Hide") {
+                if item.isOwnPull {
+                    Toggle("Wait for two approvals", isOn: Binding {
+                        item.waitsForTwoApprovals
+                    } set: { waits in
+                        model.setWaitsForTwoApprovals(waits, for: item)
+                    })
+                }
+                Toggle("Pin to this list", isOn: Binding {
+                    model.isPinned(item)
+                } set: { pinned in
+                    model.setPinned(pinned, for: item)
+                })
+                Button(item.isKept ? "Unpin and remove" : "Hide") {
                     model.hide(item)
                 }
             }
@@ -290,6 +303,11 @@ private struct OriginLine: View {
             DotMark(shape: item.dotShape, size: 8)
             Text(text)
                 .lineLimit(1)
+            if model.isPinned(item) {
+                Image(systemName: "pin.fill")
+                    .imageScale(.small)
+                    .accessibilityLabel("Pinned")
+            }
         }
         .font(.callout)
         .foregroundStyle(.secondary)
