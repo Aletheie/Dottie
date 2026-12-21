@@ -5,8 +5,8 @@ import Testing
 @Suite("GitHub access")
 struct GitHubTests {
     @Test func everyDocumentIsAReadOnlyQuery() {
-        #expect(Queries.all.count == 5)
-        for document in Queries.all {
+        #expect(GraphQLDocuments.all.count == 5)
+        for document in GraphQLDocuments.all {
             #expect(!document.localizedCaseInsensitiveContains("mutation"))
             #expect(!document.localizedCaseInsensitiveContains("subscription"))
             #expect(document.contains("query "))
@@ -73,9 +73,9 @@ struct GitHubTests {
     }
 
     @Test func messagesFromGitHubAreKeptToOneLine() {
-        #expect(GitHubError.tidy("  Something\n went   wrong ") == "Something went wrong")
-        #expect(GitHubError.tidy(" \n ") == "No further details.")
-        #expect(GitHubError.tidy(String(repeating: "x", count: 500)).count == 240)
+        #expect(GitHubError.singleLine("  Something\n went   wrong ") == "Something went wrong")
+        #expect(GitHubError.singleLine(" \n ") == "No further details.")
+        #expect(GitHubError.singleLine(String(repeating: "x", count: 500)).count == 240)
     }
 
     @Test func mentionsResponseDecodesBothSearches() throws {
@@ -93,7 +93,7 @@ struct GitHubTests {
             "reviewThreads": {"nodes": [{"isResolved": true, "comments": {"nodes": [null]}}]}}]},
           "issues": {"issueCount": 0, "nodes": []}}}
         """
-        let envelope = try GitHubJSON.decoder().decode(GraphQLEnvelope<MentionsData>.self, from: Data(json.utf8))
+        let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<MentionsData>.self, from: Data(json.utf8))
         let data = try #require(envelope.data)
         let result = MentionFinder.result(in: data, me: "anna-test")
         #expect(result.hits.map(\.nodeID) == ["PR1"])

@@ -3,12 +3,12 @@ import Foundation
 nonisolated enum PriorityBranch {
     static let defaultPrefix = "release/"
 
-    static func tidy(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func matches(_ branch: String?, prefix: String) -> Bool {
-        let prefix = tidy(prefix)
+        let prefix = normalized(prefix)
         guard let branch, !prefix.isEmpty else { return false }
         return branch.lowercased().hasPrefix(prefix.lowercased())
     }
@@ -78,11 +78,11 @@ nonisolated enum ReleaseFinder {
         let nodes = (followUps.merged?.items ?? []) + (followUps.mine?.items ?? [])
         var seen = Set<String>()
         let names = nodes.compactMap { $0.repository?.nameWithOwner }.filter { seen.insert($0.lowercased()).inserted }
-        return Array(names.prefix(Queries.releaseRepositoryLimit))
+        return Array(names.prefix(GraphQLDocuments.releaseRepositoryLimit))
     }
 
     /// GitHub matches the prefix anywhere in a branch name, so it is checked again here.
-    static func pulls(in data: ReleasesData, prefix: String) -> [PullRequestNode] {
+    static func releases(in data: ReleasesData, prefix: String) -> [PullRequestNode] {
         var seen = Set<String>()
         var result: [PullRequestNode] = []
         for key in data.keys.sorted() {

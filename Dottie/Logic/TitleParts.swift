@@ -46,7 +46,7 @@ nonisolated struct TitleParts: Hashable, Sendable {
 extension BoardItem {
     var titleParts: TitleParts { TitleParts(title) }
 
-    var place: String {
+    var origin: String {
         guard let scope = titleParts.scope else { return reference }
         return "\(reference) · \(scope)"
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Nothing to show. Dottie's mark stands in, hollow as in the menu bar when nothing is waiting;
 /// its small dot circles while loading, and a struck ring says loading failed.
-struct QuietState<Actions: View>: View {
+struct BoardPlaceholder<Actions: View>: View {
     enum Mark {
         case empty
         case busy
@@ -62,7 +62,7 @@ struct QuietState<Actions: View>: View {
     }
 }
 
-extension QuietState where Actions == EmptyView {
+extension BoardPlaceholder where Actions == EmptyView {
     init(title: String, mark: Mark = .empty) {
         self.init(title: title, mark: mark) { EmptyView() }
     }

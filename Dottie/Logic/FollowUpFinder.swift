@@ -22,13 +22,13 @@ nonisolated enum FollowUpFinder {
     static let staleAfter = 30 * Age.day
 
     /// - Parameters:
-    ///   - own: the user's pull requests that are ready to merge or with reviewers, each with
+    ///   - mine: the user's pull requests that are ready to merge or with reviewers, each with
     ///     what reviewers left on it. Those that need the user for a firmer reason stay out.
     ///   - covered: ids the board already shows for a firmer reason, such as a review request or a mention.
-    static func find(
+    static func followUps(
         in data: FollowUpsData,
-        own: [(pr: PullRequestNode, feedback: Feedback)],
-        covered: Set<String>,
+        mine: [(pr: PullRequestNode, feedback: Feedback)],
+        excluding covered: Set<String>,
         me: String,
         now: Date
     ) -> [FollowUp] {
@@ -36,17 +36,17 @@ nonisolated enum FollowUpFinder {
         var seen = covered
         var found: [FollowUp] = []
 
-        for (pr, feedback) in own {
+        for (pr, feedback) in mine {
             guard let id = pr.id, seen.insert(id).inserted else { continue }
-            if let followUp = self.own(pr, feedback: feedback, id: id) { found.append(followUp) }
+            if let followUp = followUp(onMine: pr, feedback: feedback, id: id) { found.append(followUp) }
         }
         for pr in (data.reviewed?.items ?? []) + (data.involved?.items ?? []) {
             guard let id = pr.id, !id.isEmpty, seen.insert(id).inserted else { continue }
-            if let followUp = other(pr, id: id, me: me) { found.append(followUp) }
+            if let followUp = followUp(onOthers: pr, id: id, me: me) { found.append(followUp) }
         }
         for issue in data.talked?.items ?? [] {
             guard let id = issue.id, !id.isEmpty, seen.insert(id).inserted else { continue }
-            if let followUp = conversation(issue, id: id, me: me) { found.append(followUp) }
+            if let followUp = followUp(onIssue: issue, id: id, me: me) { found.append(followUp) }
         }
 
         return found.filter { now.timeIntervalSince($0.since) < staleAfter }
@@ -54,24 +54,24 @@ nonisolated enum FollowUpFinder {
 
     /// The user's own pull request: an approval that asks for something, or a person's
     /// comment, since the user's last change or reply.
-    private static func own(_ pr: PullRequestNode, feedback: Feedback, id: String) -> FollowUp? {
+    private static func followUp(onMine pr: PullRequestNode, feedback: Feedback, id: String) -> FollowUp? {
         guard let oldest = feedback.remarks.first, let newest = feedback.remarks.last else { return nil }
         let told = feedback.approvalNote ?? newest
 
         let reason: String
         if told.isApproval {
-            reason = "\(told.who) approved with a note."
+            reason = "\(told.author) approved with a note."
         } else if feedback.remarks.count == 1 {
-            reason = "\(told.who) commented after your last change."
+            reason = "\(told.author) commented after your last change."
         } else {
             reason = "\(feedback.remarks.count) comments came after your last change."
         }
-        var followUp = followUp(for: pr, id: id, since: oldest.at, reason: reason)
+        var followUp = followUp(for: pr, id: id, since: oldest.date, reason: reason)
         followUp.quote = told.text
         return followUp
     }
 
-    private static func other(_ pr: PullRequestNode, id: String, me: String) -> FollowUp? {
+    private static func followUp(onOthers pr: PullRequestNode, id: String, me: String) -> FollowUp? {
         let review = pr.viewerLatestReview
 
         if pr.isDraft != true, let reviewedAt = review?.submittedAt,
@@ -91,7 +91,7 @@ nonisolated enum FollowUpFinder {
                 thread.isResolved == false && Login.isSame(thread.opener?.items.first?.author?.login, as: me)
             }
             .compactMap { $0.latest?.items.last }
-            .filter { Person.isSomeoneElse($0.author, me) }
+            .filter { Person.isSomeoneElse($0.author, than: me) }
         if let since = replies.compactMap(\.time).min() {
             let reason = replies.count == 1
                 ? "1 reply to a review comment of yours."
@@ -103,7 +103,7 @@ nonisolated enum FollowUpFinder {
         return followUp(for: pr, id: id, since: after.since, reason: after.reason)
     }
 
-    private static func conversation(_ issue: IssueNode, id: String, me: String) -> FollowUp? {
+    private static func followUp(onIssue issue: IssueNode, id: String, me: String) -> FollowUp? {
         guard let after = remarksAfterMine(issue.comments?.items ?? [], me: me) else { return nil }
         return followUp(for: issue, id: id, since: after.since, reason: after.reason)
     }
@@ -111,7 +111,7 @@ nonisolated enum FollowUpFinder {
     private static func remarksAfterMine(_ comments: [ActivityNode], me: String) -> (since: Date, reason: String)? {
         guard let mine = latest(by: me, in: comments) else { return nil }
         let after = comments
-            .filter { Person.isSomeoneElse($0.author, me) && ($0.time ?? .distantPast) > mine }
+            .filter { Person.isSomeoneElse($0.author, than: me) && ($0.time ?? .distantPast) > mine }
             .sorted { ($0.time ?? .distantPast) < ($1.time ?? .distantPast) }
         guard let first = after.first, let since = first.time, let newest = after.last else { return nil }
         let reason = after.count == 1

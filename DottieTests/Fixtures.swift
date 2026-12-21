@@ -31,7 +31,7 @@ enum Fixtures {
         updated: Date = ago(hours: 2),
         requests: [(login: String?, at: Date)] = []
     ) -> PullRequestNode {
-        let commit = CommitNode(commit: CommitRef(statusCheckRollup: checks.map { StatusRollup(state: $0) }))
+        let commit = CommitNode(commit: Commit(statusCheckRollup: checks.map { StatusRollup(state: $0) }))
         let requested = reviewers.map { ReviewRequestNode(requestedReviewer: UserRef(login: $0)) }
             + teams.map { ReviewRequestNode(requestedReviewer: UserRef(name: $0)) }
         // A resolved thread rides along, so a count of all threads would be one too many.
@@ -96,8 +96,8 @@ enum Fixtures {
         assignees: [String] = []
     ) -> PullRequestNode {
         var node = pr(id, number: number, author: author, draft: draft)
-        node.commits = Connection([CommitNode(commit: CommitRef(committedDate: lastCommit))] + (broughtUpToDate.map {
-            [CommitNode(commit: CommitRef(committedDate: $0, parents: ParentCount(totalCount: 2)))]
+        node.commits = Connection([CommitNode(commit: Commit(committedDate: lastCommit))] + (broughtUpToDate.map {
+            [CommitNode(commit: Commit(committedDate: $0, parents: ParentCount(totalCount: 2)))]
         } ?? []))
         node.viewerLatestReview = myReview.map { ActivityNode(submittedAt: reviewedAt, state: $0) }
         node.comments = Connection(comments)
@@ -122,9 +122,9 @@ enum Fixtures {
         reviews: [ActivityNode] = [],
         repliedInReview: Date? = nil
     ) -> PullRequestNode {
-        var commits = [CommitNode(commit: CommitRef(committedDate: lastCommit, parents: ParentCount(totalCount: 1)))]
+        var commits = [CommitNode(commit: Commit(committedDate: lastCommit, parents: ParentCount(totalCount: 1)))]
         if let broughtUpToDate {
-            commits.append(CommitNode(commit: CommitRef(committedDate: broughtUpToDate, parents: ParentCount(totalCount: 2))))
+            commits.append(CommitNode(commit: Commit(committedDate: broughtUpToDate, parents: ParentCount(totalCount: 2))))
         }
         return PullRequestNode(
             id: id,
@@ -149,7 +149,7 @@ enum Fixtures {
             id, number: number, author: author, head: "release/v2.8.0", base: "production", created: ago(hours: 3)
         )
         var commits = Connection(commitAuthors.map { login in
-            CommitNode(commit: CommitRef(author: CommitAuthor(user: UserRef(login: login))))
+            CommitNode(commit: Commit(author: CommitAuthor(user: UserRef(login: login))))
         })
         commits.totalCount = totalCommits ?? commitAuthors.count
         node.commits = commits
@@ -246,7 +246,7 @@ enum Fixtures {
         )
     }
 
-    static func mention(
+    static func conversation(
         _ id: String,
         number: Int,
         isPullRequest: Bool = false,
@@ -256,8 +256,8 @@ enum Fixtures {
         comments: [CommentNode] = [],
         reviews: [CommentNode] = [],
         threads: [ThreadNode] = []
-    ) -> MentionNode {
-        MentionNode(
+    ) -> ConversationNode {
+        ConversationNode(
             typename: isPullRequest ? "PullRequest" : "Issue",
             id: id,
             number: number,
@@ -275,35 +275,33 @@ enum Fixtures {
         )
     }
 
-    /// T1: bob asked a day ago, nothing from me.
-    static let t1 = mention("T1", number: 50, comments: [
+    static let unansweredMention = conversation("T1", number: 50, comments: [
         comment("bob", "@anna-test can you look?", at: ago(days: 1), url: "https://github.com/acme/app/issues/50#issuecomment-1"),
     ])
-    /// T2: bob pinged two days ago, I commented a day ago.
-    static let t2 = mention("T2", number: 51, comments: [
+    static let answeredMention = conversation("T2", number: 51, comments: [
         comment("bob", "ping @Anna-Test", at: ago(days: 2)),
         comment(me, "On it.", at: ago(days: 1)),
     ])
-    /// T3: the mention sits in a review thread that is resolved.
-    static let t3 = mention("T3", number: 52, isPullRequest: true, threads: [
+    static let mentionInResolvedThread = conversation("T3", number: 52, isPullRequest: true, threads: [
         ThreadNode(isResolved: true, comments: Connection([comment("bob", "@anna-test is this right?", at: ago(hours: 6))])),
     ])
-    /// T4: I reacted to the mention.
-    static let t4 = mention("T4", number: 53, comments: [
+    static let mentionWithMyReaction = conversation("T4", number: 53, comments: [
         comment("bob", "@anna-test FYI", at: ago(hours: 8), reacted: true),
     ])
-    /// T5: a longer handle and an email address, neither is a mention of me.
-    static let t5 = mention("T5", number: 54, comments: [
+    static let lookalikeHandles = conversation("T5", number: 54, comments: [
         comment("bob", "cc @anna-test-other and x@anna-test.dev", at: ago(hours: 4)),
     ])
-    /// T6: I commented five hours ago, then a review body mentioned me three hours ago.
-    static let t6 = mention(
+    /// I commented five hours ago, then a review body mentioned me three hours ago.
+    static let mentionInReviewBody = conversation(
         "T6", number: 55, isPullRequest: true,
         comments: [comment(me, "Pushed a fix.", at: ago(hours: 5))],
         reviews: [comment("frank", "@anna-test please check the edge case", at: ago(hours: 3), url: "https://github.com/acme/app/pull/55#pullrequestreview-9")]
     )
 
-    static let mentionNodes = [t1, t2, t3, t4, t5, t6]
+    static let conversationNodes = [
+        unansweredMention, answeredMention, mentionInResolvedThread, mentionWithMyReaction,
+        lookalikeHandles, mentionInReviewBody,
+    ]
 
     // MARK: - Responses
 
@@ -324,7 +322,7 @@ enum Fixtures {
         )
     }
 
-    static func mentionsData(_ nodes: [MentionNode] = mentionNodes) -> MentionsData {
+    static func mentionsData(_ nodes: [ConversationNode] = conversationNodes) -> MentionsData {
         MentionsData(
             viewer: UserRef(login: me),
             prs: SearchResult(nodes.filter { $0.typename == "PullRequest" }),

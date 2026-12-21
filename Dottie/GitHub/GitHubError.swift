@@ -37,7 +37,7 @@ nonisolated enum GitHubError: Error, Hashable, Sendable {
         }
     }
 
-    static func tidy(_ message: String) -> String {
+    static func singleLine(_ message: String) -> String {
         let text = message.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !text.isEmpty else { return "No further details." }
         return text.shortened(to: 240)

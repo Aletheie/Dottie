@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct MainWindow: View {
-    static let id = "main"
+    static let windowID = "main"
 
     @Environment(AppModel.self) private var model
-    @FocusState private var filterFocused: Bool
+    @FocusState private var isFilterFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -15,10 +15,10 @@ struct MainWindow: View {
         } detail: {
             DetailView()
         }
-        .navigationTitle(model.selection.heading)
+        .navigationTitle(model.selectedSection.heading)
         .navigationSubtitle(model.statusLine)
         .searchable(text: $model.filter, prompt: "Filter by title, repo or author")
-        .searchFocused($filterFocused)
+        .searchFocused($isFilterFocused)
         .toolbar {
             // The mark isn't a control, so it gets no glass of its own.
             ToolbarItem(placement: .navigation) {
@@ -70,7 +70,7 @@ struct MainWindow: View {
                 .inspectorColumnWidth(min: 250, ideal: 310, max: 440)
         }
         .onChange(of: model.filterFocusRequests) {
-            filterFocused = true
+            isFilterFocused = true
         }
         .frame(minWidth: 680, minHeight: 420)
     }
@@ -92,25 +92,25 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("A pinned leftover") {
-    window(PreviewData.model(selection: .reviewDirect, pinsLeftover: true))
+    window(PreviewData.model(selectedSection: .reviewDirect, pinsLeftover: true))
 }
 
 #Preview("A list") {
-    window(PreviewData.model(selection: .needsAuthor))
+    window(PreviewData.model(selectedSection: .needsAuthor))
 }
 
 #Preview("Ready, with a stacked one") {
-    window(PreviewData.model(selection: .ready))
+    window(PreviewData.model(selectedSection: .ready))
 }
 
 #Preview("Maybe") {
-    window(PreviewData.model(selection: .maybe))
+    window(PreviewData.model(selectedSection: .maybe))
 }
 
 #Preview("Mentions, with a warning") {
     window(PreviewData.model(
         warnings: ["GitHub left some parts out: Resource not accessible by personal access token"],
-        selection: .mentions
+        selectedSection: .mentions
     ))
 }
 
@@ -123,7 +123,7 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("Your reviews") {
-    window(PreviewData.model(selection: .reviewDirect))
+    window(PreviewData.model(selectedSection: .reviewDirect))
 }
 
 #Preview("A narrow window") {
@@ -135,14 +135,14 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("With reviewers") {
-    window(PreviewData.model(selection: .withReviewers))
+    window(PreviewData.model(selectedSection: .withReviewers))
 }
 
 #Preview("Assigned to you") {
-    window(PreviewData.model(selection: .assigned))
+    window(PreviewData.model(selectedSection: .assigned))
 }
 
 #Preview("A review, selected") {
-    window(PreviewData.model(selection: .reviewDirect, selectsFirstItem: true))
+    window(PreviewData.model(selectedSection: .reviewDirect, selectsFirstItem: true))
 }
 #endif

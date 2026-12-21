@@ -23,7 +23,7 @@ nonisolated enum BoardCache {
 
     static func load(from url: URL = fileURL) -> CachedBoard? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? GitHubJSON.decoder().decode(CachedBoard.self, from: data)
+        return try? GitHubJSON.makeDecoder().decode(CachedBoard.self, from: data)
     }
 
     static func save(_ cache: CachedBoard, to url: URL = fileURL) {
@@ -34,7 +34,7 @@ nonisolated enum BoardCache {
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            let data = try GitHubJSON.encoder().encode(cache)
+            let data = try GitHubJSON.makeEncoder().encode(cache)
             try data.write(to: url, options: .atomic)
             try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         } catch {

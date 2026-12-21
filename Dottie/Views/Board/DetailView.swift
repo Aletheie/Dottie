@@ -6,20 +6,20 @@ struct DetailView: View {
     var body: some View {
         Group {
             if model.hasData {
-                if model.selection == .start {
+                if model.selectedSection == .start {
                     StartPage()
                 } else {
-                    SectionPage(kind: model.selection)
+                    SectionPage(kind: model.selectedSection)
                 }
             } else if let error = model.error {
-                QuietState(title: error.title, detail: error.advice, mark: .failed) {
+                BoardPlaceholder(title: error.title, detail: error.advice, mark: .failed) {
                     Button("Refresh") {
                         Task { await model.refresh() }
                     }
                     .buttonStyle(PrimaryPillButtonStyle())
                 }
             } else {
-                QuietState(title: "Loading from GitHub", mark: .busy)
+                BoardPlaceholder(title: "Loading from GitHub", mark: .busy)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

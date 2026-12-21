@@ -79,12 +79,12 @@ struct NotesTests {
 @Suite("Notes in the window")
 @MainActor
 struct NotesModelTests {
-    private func model() -> AppModel {
+    private func makeModel() -> AppModel {
         AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
     }
 
     @Test func tickingMovesANoteToDoneAndBack() throws {
-        let model = model()
+        let model = makeModel()
         model.addNotes(from: "1. first\n2. second")
         let first = try #require(model.openNotes.first)
 
@@ -97,7 +97,7 @@ struct NotesModelTests {
     }
 
     @Test func anEmptiedNoteIsDeleted() throws {
-        let model = model()
+        let model = makeModel()
         model.addNotes(from: "first\nsecond")
         model.setText("  changed ", for: try #require(model.openNotes.first))
         model.setText(" ", for: try #require(model.openNotes.last))
@@ -105,35 +105,35 @@ struct NotesModelTests {
     }
 
     @Test func aBareNumberLeadsToTheBoardsRepositoryUnlessOneIsSet() throws {
-        let model = model()
-        let repo = try #require(model.board.commonRepository)
+        let model = makeModel()
+        let repo = try #require(model.board.mostCommonRepository)
         let known = try #require(model.board.allItems.first { $0.repo == repo })
         #expect(model.referenceRepository == repo)
-        #expect(model.link(repo: nil, number: known.number) == known.url)
-        #expect(model.link(repo: "acme/other", number: 5)?.absoluteString == "https://github.com/acme/other/issues/5")
+        #expect(model.link(to: known.number, in: nil) == known.url)
+        #expect(model.link(to: 5, in: "acme/other")?.absoluteString == "https://github.com/acme/other/issues/5")
 
         model.setNotesRepository(" acme/notes ")
-        #expect(model.link(repo: nil, number: 5)?.absoluteString == "https://github.com/acme/notes/issues/5")
+        #expect(model.link(to: 5, in: nil)?.absoluteString == "https://github.com/acme/notes/issues/5")
     }
 }
 
 @Suite("Pins")
 @MainActor
 struct PinTests {
-    private func model() -> AppModel {
+    private func makeModel() -> AppModel {
         AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
     }
 
     @Test func aPinnedItemLeadsItsList() throws {
-        let model = model()
-        model.selection = .assigned
+        let model = makeModel()
+        model.selectedSection = .assigned
         let last = try #require(model.visibleItems.last)
         try #require(model.visibleItems.count >= 2)
 
         model.setPinned(true, for: last)
         #expect(model.visibleItems.first?.id == last.id)
         #expect(model.visibleItems.first?.isPinned == true)
-        #expect(model.visibleItems.first?.isKept == false)
+        #expect(model.visibleItems.first?.isKeptByPin == false)
 
         model.setPinned(false, for: last)
         #expect(model.board == Fixtures.board())
@@ -149,7 +149,7 @@ struct PinTests {
         let board = Fixtures.board(pins: [pin])
         let kept = try #require(board.items(in: gone.kind).first)
         #expect(kept.id == "GONE")
-        #expect(kept.isKept && kept.isPinned)
+        #expect(kept.isKeptByPin && kept.isPinned)
         #expect(kept.labels.map(\.text) == ["no longer in this list"])
         #expect(kept.waitingText(now: Fixtures.now) == "pinned")
         #expect(board.count(for: gone.kind) == plain.count(for: gone.kind))
@@ -171,7 +171,7 @@ struct PinTests {
     }
 
     @Test func hidingAKeptItemOnlyTakesThePinAway() throws {
-        let model = model()
+        let model = makeModel()
         var gone = try #require(model.board.item(withID: "A"))
         gone.id = "GONE"
         model.setPinned(true, for: gone)

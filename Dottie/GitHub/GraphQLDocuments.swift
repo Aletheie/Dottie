@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum Queries {
+nonisolated enum GraphQLDocuments {
     static let board = """
     fragment Core on PullRequest {
       id number title url isDraft createdAt updatedAt

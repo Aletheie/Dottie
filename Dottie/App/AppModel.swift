@@ -21,17 +21,17 @@ final class AppModel {
     /// The clock the rows measure waiting times against. It moves once a minute, so they redraw.
     private(set) var now = Date()
     private(set) var owners: [RepositoryOwner] = []
-    private(set) var ownersLoaded = false
+    private(set) var hasLoadedOwners = false
     private(set) var ownersWarning: String?
-    private(set) var launchAtLogin = false
+    private(set) var launchesAtLogin = false
     private(set) var loginItemWarning: String?
     private(set) var notificationsDenied = false
     private(set) var notes: [Note] = []
     private(set) var pins: [Pin] = []
 
-    var selection = SectionKind.start {
+    var selectedSection = SectionKind.start {
         didSet {
-            if selection != oldValue { selectedItemID = nil }
+            if selectedSection != oldValue { selectedItemID = nil }
         }
     }
 
@@ -96,7 +96,7 @@ final class AppModel {
     }
 
     func setPriorityBranchPrefix(_ text: String) {
-        priorityBranchPrefix = PriorityBranch.tidy(text)
+        priorityBranchPrefix = PriorityBranch.normalized(text)
     }
 
     var showsMaybe: Bool {
@@ -104,7 +104,7 @@ final class AppModel {
             guard showsMaybe != oldValue else { return }
             preferences?.showsMaybe = showsMaybe
             if !showsMaybe {
-                if selection == .maybe { selection = .start }
+                if selectedSection == .maybe { selectedSection = .start }
                 if let selectedItemID, board.item(withID: selectedItemID)?.isUncertain == true {
                     self.selectedItemID = nil
                 }
@@ -155,7 +155,7 @@ final class AppModel {
         let inert = AppEnvironment.isInert
         self.init(client: inert ? nil : GitHubClient(), preferences: inert ? nil : Preferences())
         guard !inert else { return }
-        launchAtLogin = LoginItem.isEnabled
+        launchesAtLogin = LoginItem.isEnabled
         notes = Notes.pruned(NotesFile.load(), now: clock())
         if let cache = BoardCache.load(), cache.scope == scope {
             boardData = cache.board
@@ -175,7 +175,9 @@ final class AppModel {
         notificationsEnabled = preferences?.notificationsEnabled ?? true
         scope = preferences?.scope ?? .all
         showsMaybe = preferences?.showsMaybe ?? true
-        priorityBranchPrefix = PriorityBranch.tidy(preferences?.priorityBranchPrefix ?? PriorityBranch.defaultPrefix)
+        priorityBranchPrefix = PriorityBranch.normalized(
+            preferences?.priorityBranchPrefix ?? PriorityBranch.defaultPrefix
+        )
         hideStamps = preferences?.hideStamps ?? [:]
         twoApprovalIDs = preferences?.twoApprovalIDs ?? []
         pins = preferences?.pins ?? []
@@ -206,7 +208,7 @@ final class AppModel {
 
     func appDidBecomeActive() {
         guard client != nil else { return }
-        launchAtLogin = LoginItem.isEnabled
+        launchesAtLogin = LoginItem.isEnabled
         if let lastAttempt, clock().timeIntervalSince(lastAttempt) < Self.activationRefreshGap { return }
         Task { await refresh() }
     }
@@ -246,10 +248,12 @@ final class AppModel {
         lastAttempt = clock()
         let requestedPrefix = priorityBranchPrefix
         let queries = SearchQueries(scope: requestedScope)
-        async let boardAnswer = Self.attempt { () throws(GitHubError) in try await client.board(queries) }
-        async let mentionsAnswer = Self.attempt { () throws(GitHubError) in try await client.mentions(queries) }
+        async let boardAnswer = Self.attempt { () throws(GitHubError) in try await client.board(matching: queries) }
+        async let mentionsAnswer = Self.attempt { () throws(GitHubError) in
+            try await client.mentions(matching: queries)
+        }
         async let followUpsAnswer = Self.followUpsAndReleases(
-            from: client, queries, priorityBranchPrefix: requestedPrefix
+            from: client, matching: queries, priorityBranchPrefix: requestedPrefix
         )
         let (boardResult, mentionsResult, extras) = await (boardAnswer, mentionsAnswer, followUpsAnswer)
         let (followUpsResult, releasesResult) = extras
@@ -360,10 +364,13 @@ final class AppModel {
     /// together. The releases are nil when the follow-ups failed: the last known ones stay.
     private nonisolated static func followUpsAndReleases(
         from client: GitHubClient,
-        _ queries: SearchQueries,
+        matching queries: SearchQueries,
         priorityBranchPrefix: String
-    ) async -> (Result<Fetched<FollowUpsData>, GitHubError>, Result<[PullRequestNode], GitHubError>?) {
-        let followUps = await attempt { () throws(GitHubError) in try await client.followUps(queries) }
+    ) async -> (
+        followUps: Result<Fetched<FollowUpsData>, GitHubError>,
+        releases: Result<[PullRequestNode], GitHubError>?
+    ) {
+        let followUps = await attempt { () throws(GitHubError) in try await client.followUps(matching: queries) }
         guard case .success(let found) = followUps else { return (followUps, nil) }
 
         let repositories = priorityBranchPrefix.isEmpty ? [] : ReleaseFinder.repositories(from: found.data)
@@ -371,7 +378,7 @@ final class AppModel {
 
         let releases = await attempt { () throws(GitHubError) in
             let answer = try await client.releases(in: repositories, prefix: priorityBranchPrefix)
-            return ReleaseFinder.pulls(in: answer.data, prefix: priorityBranchPrefix)
+            return ReleaseFinder.releases(in: answer.data, prefix: priorityBranchPrefix)
         }
         return (followUps, releases)
     }
@@ -411,7 +418,9 @@ final class AppModel {
     // MARK: What the lists show
 
     var visibleItems: [BoardItem] {
-        let items = selection == .start ? board.picks.map(\.item) + maybePreview : board.items(in: selection)
+        let items = selectedSection == .start
+            ? board.picks.map(\.item) + maybePreview
+            : board.items(in: selectedSection)
         return items.filter { $0.matches(filter: filter) }
     }
 
@@ -448,14 +457,14 @@ final class AppModel {
         if selectedItemID == item.id {
             let rows = visibleItems
             if let index = rows.firstIndex(where: { $0.id == item.id }) {
-                let neighbour = index + 1 < rows.count ? index + 1 : index - 1
-                selectedItemID = rows.indices.contains(neighbour) ? rows[neighbour].id : nil
+                let neighbor = index + 1 < rows.count ? index + 1 : index - 1
+                selectedItemID = rows.indices.contains(neighbor) ? rows[neighbor].id : nil
             }
         }
         pins.removeAll { $0.isFor(item) }
         preferences?.pins = pins
         // Only the pin held a kept item on its list, so taking the pin away is all it needs.
-        if !item.isKept {
+        if !item.isKeptByPin {
             hideStamps[item.id] = item.hideStamp
             preferences?.hideStamps = hideStamps
         }
@@ -466,7 +475,7 @@ final class AppModel {
         if let selectedItem { hide(selectedItem) }
     }
 
-    func showHiddenItems() {
+    func unhideAll() {
         hideStamps = [:]
         preferences?.hideStamps = hideStamps
         rebuild()
@@ -542,21 +551,21 @@ final class AppModel {
 
     /// Where a mention of an issue or pull request in a note leads. Nil for a bare number
     /// while no repository is set and the board is empty.
-    func link(repo: String?, number: Int) -> URL? {
+    func link(to number: Int, in repo: String?) -> URL? {
         guard let repo = repo ?? referenceRepository else { return nil }
         let known = board.allItems.first { $0.number == number && $0.repo.caseInsensitiveCompare(repo) == .orderedSame }
-        return known?.url ?? NotePiece.link(repo: repo, number: number)
+        return known?.url ?? NotePiece.link(to: number, in: repo)
     }
 
     var referenceRepository: String? {
-        notesRepository.isEmpty ? board.commonRepository : notesRepository
+        notesRepository.isEmpty ? board.mostCommonRepository : notesRepository
     }
 
     // MARK: Approvals
 
     /// Holds one of the user's pull requests back from "Ready to merge" until two people approved it.
     func setWaitsForTwoApprovals(_ waits: Bool, for item: BoardItem) {
-        guard item.isOwnPull else { return }
+        guard item.isOwnPullRequest else { return }
         if waits {
             twoApprovalIDs.insert(item.id)
         } else {
@@ -578,7 +587,7 @@ final class AppModel {
     }
 
     func showMainWindow(selecting section: SectionKind? = nil) {
-        if let section { selection = section }
+        if let section { selectedSection = section }
         windowRequests += 1
     }
 
@@ -624,14 +633,14 @@ final class AppModel {
 
     // MARK: Launch at login
 
-    func setLaunchAtLogin(_ enabled: Bool) {
+    func setLaunchesAtLogin(_ enabled: Bool) {
         do {
             try LoginItem.setEnabled(enabled)
             loginItemWarning = nil
         } catch {
             loginItemWarning = "Couldn't change the login item. \(error.localizedDescription)"
         }
-        launchAtLogin = LoginItem.isEnabled
+        launchesAtLogin = LoginItem.isEnabled
     }
 
     // MARK: Organizations
@@ -648,7 +657,7 @@ final class AppModel {
         // Without organizations in the answer, fall back on the owners seen on the board.
         let candidates = fetched.contains { !$0.isPersonal } ? fetched : ownersFromBoard() + fetched
         owners = merged(candidates)
-        ownersLoaded = true
+        hasLoadedOwners = true
     }
 
     private func ownersFromBoard() -> [RepositoryOwner] {
@@ -668,7 +677,7 @@ final class AppModel {
         scope.owners.contains { $0.id == owner.id }
     }
 
-    func setOwner(_ owner: RepositoryOwner, selected: Bool) {
+    func setSelected(_ selected: Bool, for owner: RepositoryOwner) {
         var chosen = scope.owners.filter { $0.id != owner.id }
         if selected { chosen.append(owner) }
         scope = OwnerScope(owners: chosen)
@@ -730,7 +739,7 @@ extension AppModel {
         now: Date = .now,
         error: GitHubError? = nil,
         warnings: [String] = [],
-        selection: SectionKind = .start
+        selectedSection: SectionKind = .start
     ) -> AppModel {
         let model = AppModel(client: nil, preferences: nil, clock: { now })
         model.boardData = data
@@ -745,7 +754,7 @@ extension AppModel {
         model.lastUpdated = data == nil ? nil : now
         model.error = error
         model.warnings = warnings
-        model.selection = selection
+        model.selectedSection = selectedSection
         model.rebuild()
         return model
     }

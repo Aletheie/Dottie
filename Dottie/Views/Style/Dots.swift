@@ -135,15 +135,15 @@ struct WaitDie: View {
             UnitPoint(x: near, y: near), UnitPoint(x: far, y: near),
             UnitPoint(x: near, y: far), UnitPoint(x: far, y: far),
         ]
-        let centre = UnitPoint(x: middle, y: middle)
+        let center = UnitPoint(x: middle, y: middle)
         let diagonal = [UnitPoint(x: far, y: near), UnitPoint(x: near, y: far)]
 
         switch min(max(pips, 1), 6) {
-        case 1: return [centre]
+        case 1: return [center]
         case 2: return diagonal
-        case 3: return diagonal + [centre]
+        case 3: return diagonal + [center]
         case 4: return corners
-        case 5: return corners + [centre]
+        case 5: return corners + [center]
         default: return corners + [UnitPoint(x: near, y: middle), UnitPoint(x: far, y: middle)]
         }
     }

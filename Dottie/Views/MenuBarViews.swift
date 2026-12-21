@@ -24,7 +24,7 @@ struct MenuBarLabel: View {
         // the main window for code outside any window: launch, the Dock, a notification.
         .task(id: model.windowRequests) {
             guard model.takeWindowRequest() else { return }
-            openWindow(id: MainWindow.id)
+            openWindow(id: MainWindow.windowID)
             NSApp.activate()
         }
     }

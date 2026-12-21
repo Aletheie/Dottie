@@ -38,8 +38,8 @@ nonisolated struct SearchQueries: Hashable, Sendable {
     var mine: String
     var assigned: String
     var created: String
-    var mentionsPR: String
-    var mentionsIssue: String
+    var mentionsInPullRequests: String
+    var mentionsInIssues: String
     var reviewed: String
     var involved: String
     var talked: String
@@ -62,8 +62,8 @@ nonisolated struct SearchQueries: Hashable, Sendable {
         created = scoped("is:open is:issue author:@me archived:false sort:updated-desc")
         // Mentions are searched twice: a search without `is:pr` or `is:issue`
         // silently returns nothing for fine-grained tokens.
-        mentionsPR = scoped("is:open is:pr mentions:@me archived:false sort:updated-desc")
-        mentionsIssue = scoped("is:open is:issue mentions:@me archived:false sort:updated-desc")
+        mentionsInPullRequests = scoped("is:open is:pr mentions:@me archived:false sort:updated-desc")
+        mentionsInIssues = scoped("is:open is:issue mentions:@me archived:false sort:updated-desc")
         reviewed = scoped("is:open is:pr reviewed-by:@me -author:@me archived:false sort:updated-desc")
         involved = scoped("is:open is:pr involves:@me -author:@me archived:false sort:updated-desc")
         talked = scoped("is:open is:issue commenter:@me -author:@me -assignee:@me archived:false sort:updated-desc")

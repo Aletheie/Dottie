@@ -25,8 +25,8 @@ nonisolated enum MentionFinder {
         var body: String
         var time: Date
         var url: String?
-        var reacted: Bool
-        var resolved: Bool
+        var viewerHasReacted: Bool
+        var isResolved: Bool
     }
 
     static func result(in data: MentionsData, me: String) -> MentionsResult {
@@ -41,7 +41,7 @@ nonisolated enum MentionFinder {
         )
     }
 
-    static func hits(in nodes: [MentionNode], me: String) -> [MentionHit] {
+    static func hits(in nodes: [ConversationNode], me: String) -> [MentionHit] {
         var seen = Set<String>()
         return nodes.compactMap { node in
             guard let id = node.id, seen.insert(id).inserted else { return nil }
@@ -49,13 +49,15 @@ nonisolated enum MentionFinder {
         }
     }
 
-    private static func hit(in node: MentionNode, id: String, me: String) -> MentionHit? {
+    private static func hit(in node: ConversationNode, id: String, me: String) -> MentionHit? {
         let events = events(of: node)
         let myLatest = events.filter { Login.isSame($0.author, as: me) }.map(\.time).max()
 
         let unanswered = events
             .filter { event in
-                guard !Login.isSame(event.author, as: me), !event.reacted, !event.resolved else { return false }
+                guard !Login.isSame(event.author, as: me), !event.viewerHasReacted, !event.isResolved else {
+                    return false
+                }
                 if let myLatest, event.time <= myLatest { return false }
                 return containsMention(of: me, in: event.body)
             }
@@ -71,12 +73,12 @@ nonisolated enum MentionFinder {
             since: oldest.time,
             url: newest.url ?? node.url,
             who: newest.author ?? Login.ghost,
-            quote: MarkdownExcerpt.make(newest.body),
+            quote: Markdown.excerpt(of: newest.body),
             count: unanswered.count
         )
     }
 
-    private static func events(of node: MentionNode) -> [Event] {
+    private static func events(of node: ConversationNode) -> [Event] {
         var events: [Event] = []
 
         if let createdAt = node.createdAt {
@@ -85,8 +87,8 @@ nonisolated enum MentionFinder {
                 body: node.body ?? "",
                 time: createdAt,
                 url: node.url,
-                reacted: hasReacted(node.reactionGroups),
-                resolved: false
+                viewerHasReacted: hasReacted(node.reactionGroups),
+                isResolved: false
             ))
         }
         for comment in node.comments?.items ?? [] {
@@ -96,8 +98,8 @@ nonisolated enum MentionFinder {
                 body: comment.body ?? "",
                 time: time,
                 url: comment.url,
-                reacted: hasReacted(comment.reactionGroups),
-                resolved: false
+                viewerHasReacted: hasReacted(comment.reactionGroups),
+                isResolved: false
             ))
         }
         for review in node.reviews?.items ?? [] {
@@ -108,8 +110,8 @@ nonisolated enum MentionFinder {
                 body: review.body ?? "",
                 time: time,
                 url: review.url,
-                reacted: false,
-                resolved: false
+                viewerHasReacted: false,
+                isResolved: false
             ))
         }
         for thread in node.reviewThreads?.items ?? [] {
@@ -120,8 +122,8 @@ nonisolated enum MentionFinder {
                     body: comment.body ?? "",
                     time: time,
                     url: comment.url,
-                    reacted: hasReacted(comment.reactionGroups),
-                    resolved: thread.isResolved == true
+                    viewerHasReacted: hasReacted(comment.reactionGroups),
+                    isResolved: thread.isResolved == true
                 ))
             }
         }

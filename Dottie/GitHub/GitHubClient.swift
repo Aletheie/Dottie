@@ -27,8 +27,8 @@ nonisolated struct GitHubClient: Sendable {
         session = URLSession(configuration: configuration, delegate: RedirectRefuser(), delegateQueue: nil)
     }
 
-    func board(_ queries: SearchQueries) async throws(GitHubError) -> Fetched<BoardData> {
-        try await send(Queries.board, variables: [
+    func board(matching queries: SearchQueries) async throws(GitHubError) -> Fetched<BoardData> {
+        try await send(GraphQLDocuments.board, variables: [
             "direct": .string(queries.direct),
             "anyone": .string(queries.anyone),
             "mine": .string(queries.mine),
@@ -38,13 +38,13 @@ nonisolated struct GitHubClient: Sendable {
     }
 
     /// Comment bodies make this response large; when GitHub gives up on it, ask for fewer items.
-    func mentions(_ queries: SearchQueries) async throws(GitHubError) -> Fetched<MentionsData> {
+    func mentions(matching queries: SearchQueries) async throws(GitHubError) -> Fetched<MentionsData> {
         var lastError = GitHubError.timeout
         for size in Self.mentionPageSizes {
             do {
-                return try await send(Queries.mentions, variables: [
-                    "prs": .string(queries.mentionsPR),
-                    "issues": .string(queries.mentionsIssue),
+                return try await send(GraphQLDocuments.mentions, variables: [
+                    "prs": .string(queries.mentionsInPullRequests),
+                    "issues": .string(queries.mentionsInIssues),
                     "n": .int(size),
                 ])
             } catch {
@@ -55,8 +55,8 @@ nonisolated struct GitHubClient: Sendable {
         throw lastError
     }
 
-    func followUps(_ queries: SearchQueries) async throws(GitHubError) -> Fetched<FollowUpsData> {
-        try await send(Queries.followUps, variables: [
+    func followUps(matching queries: SearchQueries) async throws(GitHubError) -> Fetched<FollowUpsData> {
+        try await send(GraphQLDocuments.followUps, variables: [
             "reviewed": .string(queries.reviewed),
             "involved": .string(queries.involved),
             "talked": .string(queries.talked),
@@ -69,7 +69,7 @@ nonisolated struct GitHubClient: Sendable {
         let names = repositories
             .map { $0.split(separator: "/", maxSplits: 1).map(String.init) }
             .filter { $0.count == 2 }
-            .prefix(Queries.releaseRepositoryLimit)
+            .prefix(GraphQLDocuments.releaseRepositoryLimit)
         guard !names.isEmpty, !prefix.isEmpty else { return Fetched(data: [:]) }
 
         var variables: [String: Variable] = ["prefix": .string(prefix)]
@@ -77,11 +77,11 @@ nonisolated struct GitHubClient: Sendable {
             variables["o\(index)"] = .string(name[0])
             variables["n\(index)"] = .string(name[1])
         }
-        return try await send(Queries.releases(repositories: names.count), variables: variables)
+        return try await send(GraphQLDocuments.releases(repositories: names.count), variables: variables)
     }
 
     func owners() async throws(GitHubError) -> [RepositoryOwner] {
-        let fetched: Fetched<OwnersData> = try await send(Queries.owners, variables: [:])
+        let fetched: Fetched<OwnersData> = try await send(GraphQLDocuments.owners, variables: [:])
         var owners = (fetched.data.viewer?.organizations?.items ?? []).compactMap { organization in
             organization.login.map { RepositoryOwner(login: $0, name: organization.name) }
         }
@@ -133,18 +133,18 @@ nonisolated struct GitHubClient: Sendable {
         }
 
         let isSuccess = (200..<300).contains(reply.status)
-        let envelope = try? GitHubJSON.decoder().decode(GraphQLEnvelope<Payload>.self, from: reply.data)
+        let envelope = try? GitHubJSON.makeDecoder().decode(GraphQLEnvelope<Payload>.self, from: reply.data)
         let errors = envelope?.errors?.elements ?? []
         let firstError = errors.compactMap(\.message).first
 
         if isSuccess, let payload = envelope?.data {
-            return Fetched(data: payload, warning: firstError.map(GitHubError.tidy))
+            return Fetched(data: payload, warning: firstError.map(GitHubError.singleLine))
         }
         if reply.isRateLimited || errors.contains(where: { $0.type == "RATE_LIMITED" }) {
             throw .rateLimited
         }
         if let message = firstError ?? envelope?.message {
-            throw .api(GitHubError.tidy(message))
+            throw .api(GitHubError.singleLine(message))
         }
         throw .api(isSuccess ? "GitHub's answer couldn't be read." : "GitHub answered with status \(reply.status).")
     }

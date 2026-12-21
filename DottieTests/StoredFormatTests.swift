@@ -185,8 +185,8 @@ struct StoredFormatTests {
 
         let model = AppModel.sample(board: Fixtures.boardData(), now: Fixtures.now)
         model.openNotification(link: nil, section: "waiting")
-        #expect(model.selection == .withReviewers)
+        #expect(model.selectedSection == .withReviewers)
         model.openNotification(link: nil, section: "fix")
-        #expect(model.selection == .needsAuthor)
+        #expect(model.selectedSection == .needsAuthor)
     }
 }

@@ -190,14 +190,14 @@ struct StatusLineTests {
 @Suite("Window state")
 @MainActor
 struct WindowStateTests {
-    private func model() -> AppModel {
+    private func makeModel() -> AppModel {
         AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
     }
 
     @Test func showsTheSameBoardAsTheBuilder() {
-        let model = model()
+        let model = makeModel()
         #expect(model.board == Fixtures.board())
-        #expect(model.selection == .start)
+        #expect(model.selectedSection == .start)
         #expect(model.visibleItems.map(\.id) == Fixtures.board().picks.map(\.id))
         #expect(model.statusLine == "Updated \(AppModel.clockText(Fixtures.now, relativeTo: Fixtures.now))")
     }
@@ -210,7 +210,7 @@ struct WindowStateTests {
     }
 
     @Test func filterNarrowsTheListAndKeepsTheRanks() throws {
-        let model = model()
+        let model = makeModel()
         let third = try #require(model.visiblePicks.dropFirst(2).first)
         model.filter = "  #\(third.pick.item.number) "
         #expect(model.isFiltering)
@@ -222,7 +222,7 @@ struct WindowStateTests {
     }
 
     @Test func hidingMovesTheSelectionToTheNextRow() {
-        let model = model()
+        let model = makeModel()
         let before = model.visibleItems
         let waiting = model.board.waitingCount
         model.selectedItemID = before[0].id
@@ -234,14 +234,14 @@ struct WindowStateTests {
         #expect(!model.visibleItems.contains { $0.id == before[0].id })
         #expect(model.selectedItemID == before[1].id)
 
-        model.showHiddenItems()
+        model.unhideAll()
         #expect(model.board.hiddenCount == 0)
         #expect(model.board == Fixtures.board())
     }
 
     @Test func hidingTheLastRowSelectsTheOneAbove() throws {
-        let model = model()
-        model.selection = .assigned
+        let model = makeModel()
+        model.selectedSection = .assigned
         let rows = model.visibleItems
         try #require(rows.count >= 2)
         model.selectedItemID = rows[rows.count - 1].id
@@ -250,31 +250,31 @@ struct WindowStateTests {
     }
 
     @Test func changingTheListClearsTheSelectedRow() {
-        let model = model()
+        let model = makeModel()
         model.selectedItemID = model.visibleItems.first?.id
-        model.selection = .needsAuthor
+        model.selectedSection = .needsAuthor
         #expect(model.selectedItemID == nil)
         #expect(model.visibleItems.map(\.id) == Fixtures.board().ids(in: .needsAuthor))
     }
 
     @Test func windowRequestsAreServedOnce() {
-        let model = model()
+        let model = makeModel()
         #expect(!model.takeWindowRequest())
         model.showMainWindow(selecting: .mentions)
-        #expect(model.selection == .mentions)
+        #expect(model.selectedSection == .mentions)
         #expect(model.takeWindowRequest())
         #expect(!model.takeWindowRequest())
     }
 
     @Test func notificationWithAForeignLinkOpensDottieInstead() {
-        let model = model()
+        let model = makeModel()
         model.openNotification(link: "https://example.org/acme/app/pull/1", section: SectionKind.reviewDirect.rawValue)
-        #expect(model.selection == .reviewDirect)
+        #expect(model.selectedSection == .reviewDirect)
         #expect(model.takeWindowRequest())
     }
 
     @Test func anotherOrganizationFilterStartsFromAnEmptyBoard() {
-        let model = model()
+        let model = makeModel()
         model.selectedItemID = "A"
         model.scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
         #expect(!model.hasData)

@@ -145,20 +145,17 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     /// Reviews and checks, where the query behind the item asks GitHub for them.
     var state: PRState?
     var isPinned = false
-    /// Pinned, and only the pin keeps it in this list: GitHub's answers no longer put it here.
-    var isKept = false
+    var isKeptByPin = false
 
     var reference: String { "\(repo) #\(number)" }
 
-    /// Approved and green, but the pull request it's stacked on has to merge first.
-    var isQueued: Bool { kind == .ready && target.isStacked }
+    var mergesAfterParent: Bool { kind == .ready && target.isStacked }
 
     var isRelease: Bool { target.isRelease }
 
     var isUncertain: Bool { kind == .maybe }
 
-    /// One of the user's own pull requests, in whichever of their lists it sits.
-    var isOwnPull: Bool {
+    var isOwnPullRequest: Bool {
         state != nil && [.ready, .needsAuthor, .withReviewers, .drafts].contains(kind)
     }
 
@@ -168,7 +165,7 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     var hideStamp: Date { updatedAt ?? .distantPast }
 
     func waitingText(now: Date) -> String {
-        if isKept { return "pinned" }
+        if isKeptByPin { return "pinned" }
         let age = Age.text(from: since, to: now)
         switch kind {
         case .reviewDirect, .reviewTeam, .mentions: return "waiting \(age)"
@@ -258,14 +255,14 @@ nonisolated struct Board: Hashable, Sendable {
     }
 
     /// The repository most of the board is about, which is where a bare "#123" in a note most likely points.
-    var commonRepository: String? {
+    var mostCommonRepository: String? {
         let counts = Dictionary(allItems.map { ($0.repo, 1) }, uniquingKeysWith: +)
         return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
     }
 
     /// A stacked pull request that waits for another one isn't counted until its turn comes.
     func countedItems(in kind: SectionKind) -> [BoardItem] {
-        items(in: kind).filter { !$0.isQueued && !$0.isKept }
+        items(in: kind).filter { !$0.mergesAfterParent && !$0.isKeptByPin }
     }
 
     func count(for kind: SectionKind) -> Int {

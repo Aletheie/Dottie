@@ -4,22 +4,22 @@ import Testing
 
 @Suite("Unanswered mentions")
 struct MentionTests {
-    let hits = MentionFinder.hits(in: Fixtures.mentionNodes, me: Fixtures.me)
+    let hits = MentionFinder.hits(in: Fixtures.conversationNodes, me: Fixtures.me)
 
     @Test func onlyT1AndT6AreUnanswered() {
         #expect(hits.map(\.nodeID) == ["T1", "T6"])
     }
 
     @Test func eachCaseOnItsOwn() {
-        func unanswered(_ node: MentionNode) -> Bool {
+        func unanswered(_ node: ConversationNode) -> Bool {
             !MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty
         }
-        #expect(unanswered(Fixtures.t1))
-        #expect(!unanswered(Fixtures.t2))
-        #expect(!unanswered(Fixtures.t3))
-        #expect(!unanswered(Fixtures.t4))
-        #expect(!unanswered(Fixtures.t5))
-        #expect(unanswered(Fixtures.t6))
+        #expect(unanswered(Fixtures.unansweredMention))
+        #expect(!unanswered(Fixtures.answeredMention))
+        #expect(!unanswered(Fixtures.mentionInResolvedThread))
+        #expect(!unanswered(Fixtures.mentionWithMyReaction))
+        #expect(!unanswered(Fixtures.lookalikeHandles))
+        #expect(unanswered(Fixtures.mentionInReviewBody))
     }
 
     @Test func mentionItemQuotesAndLinksTheNewestMention() throws {
@@ -39,7 +39,7 @@ struct MentionTests {
     }
 
     @Test func severalMentionsCountFromTheOldestAndQuoteTheNewest() throws {
-        let node = Fixtures.mention("S", number: 70, comments: [
+        let node = Fixtures.conversation("S", number: 70, comments: [
             Fixtures.comment("bob", "@anna-test first ask", at: Fixtures.ago(days: 3), url: "https://github.com/acme/app/issues/70#issuecomment-1"),
             Fixtures.comment("carol", "unrelated chatter", at: Fixtures.ago(days: 2)),
             Fixtures.comment("dave", "@anna-test second ask", at: Fixtures.ago(hours: 2), url: "https://github.com/acme/app/issues/70#issuecomment-3"),
@@ -58,21 +58,22 @@ struct MentionTests {
     }
 
     @Test func mentionInTheDescriptionCountsAndLinksToTheItem() throws {
-        let node = Fixtures.mention("B", number: 71, author: "bob", body: "Hey @anna-test, thoughts?", created: Fixtures.ago(hours: 5))
+        let node = Fixtures.conversation("B", number: 71, author: "bob", body: "Hey @anna-test, thoughts?", created: Fixtures.ago(hours: 5))
         let hit = try #require(MentionFinder.hits(in: [node], me: Fixtures.me).first)
         #expect(hit.since == Fixtures.ago(hours: 5))
         #expect(hit.url == "https://github.com/acme/app/issues/71")
     }
 
     @Test func myOwnMentionsAndDescriptionsNeverCount() {
-        let node = Fixtures.mention("O", number: 72, author: Fixtures.me, body: "Note to self @anna-test", comments: [
-            Fixtures.comment("ANNA-TEST", "@anna-test again", at: Fixtures.ago(hours: 1)),
-        ])
+        let node = Fixtures.conversation(
+            "O", number: 72, author: Fixtures.me, body: "Note to self @anna-test",
+            comments: [Fixtures.comment("ANNA-TEST", "@anna-test again", at: Fixtures.ago(hours: 1))]
+        )
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty)
     }
 
     @Test func myReviewAnswersEarlierMentionsEvenWithoutABody() {
-        let node = Fixtures.mention(
+        let node = Fixtures.conversation(
             "R", number: 73, isPullRequest: true,
             comments: [Fixtures.comment("bob", "@anna-test please review", at: Fixtures.ago(days: 1))],
             reviews: [Fixtures.comment(Fixtures.me, "", at: Fixtures.ago(hours: 2))]
@@ -81,7 +82,7 @@ struct MentionTests {
     }
 
     @Test func mentionInAnOpenReviewThreadCounts() {
-        let node = Fixtures.mention("U", number: 74, isPullRequest: true, threads: [
+        let node = Fixtures.conversation("U", number: 74, isPullRequest: true, threads: [
             ThreadNode(isResolved: false, comments: Connection([Fixtures.comment("bob", "@anna-test is this right?", at: Fixtures.ago(hours: 6))])),
         ])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).map(\.nodeID) == ["U"])
@@ -90,7 +91,7 @@ struct MentionTests {
     @Test func unsubmittedReviewIsIgnored() {
         var pending = Fixtures.comment("bob", "@anna-test draft thought", at: Fixtures.ago(hours: 1))
         pending.submittedAt = nil
-        let node = Fixtures.mention("P", number: 75, isPullRequest: true, reviews: [pending])
+        let node = Fixtures.conversation("P", number: 75, isPullRequest: true, reviews: [pending])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty)
     }
 
@@ -125,7 +126,7 @@ struct MentionTests {
 }
 
 @Suite("Mention excerpts")
-struct MarkdownExcerptTests {
+struct MarkdownTests {
     @Test func stripsMarkdownDownToPlainText() {
         let body = """
         > @anna-test earlier you said this
@@ -141,17 +142,17 @@ struct MarkdownExcerptTests {
         ```
         Keep snake_case and _drop_ the ~~emphasis~~.
         """
-        #expect(MarkdownExcerpt.make(body) == "Heading Please look at this value and the design doc. Keep snake_case and drop the emphasis.")
+        #expect(Markdown.excerpt(of: body) == "Heading Please look at this value and the design doc. Keep snake_case and drop the emphasis.")
     }
 
     @Test func cutsLongTextToTheLimit() {
-        let text = MarkdownExcerpt.make(String(repeating: "word ", count: 100))
+        let text = Markdown.excerpt(of: String(repeating: "word ", count: 100))
         #expect(text.count <= 180)
         #expect(text.hasSuffix("…"))
-        #expect(MarkdownExcerpt.make("short") == "short")
+        #expect(Markdown.excerpt(of: "short") == "short")
     }
 
     @Test func unclosedCodeFenceIsDropped() {
-        #expect(MarkdownExcerpt.make("Before\n```\nlet a = 1") == "Before")
+        #expect(Markdown.excerpt(of: "Before\n```\nlet a = 1") == "Before")
     }
 }

@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Maybe list")
 struct MaybeTests {
-    private func board(
+    private func makeBoard(
         mine: [PullRequestNode] = [],
         direct: [PullRequestNode] = [],
         mentions: MentionsData? = nil,
@@ -37,7 +37,7 @@ struct MaybeTests {
             "F3", number: 72, draft: true, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5)
         )
         let dismissed = Fixtures.followed("F4", number: 73, myReview: .dismissed, lastCommit: Fixtures.ago(hours: 1))
-        let board = board(followUps: Fixtures.followUps(reviewed: [pushed, untouched, stillDraft, dismissed]))
+        let board = makeBoard(followUps: Fixtures.followUps(reviewed: [pushed, untouched, stillDraft, dismissed]))
 
         #expect(reasons(board) == [
             "F1:maybe": "New commits since you requested changes.",
@@ -62,7 +62,7 @@ struct MaybeTests {
         let approved = Fixtures.followed("F2", number: 71, myReview: .approved, threads: [
             Fixtures.thread(openedBy: Fixtures.me, lastBy: "carol", at: Fixtures.ago(hours: 3)),
         ])
-        let board = board(followUps: Fixtures.followUps(reviewed: [answered, approved]))
+        let board = makeBoard(followUps: Fixtures.followUps(reviewed: [answered, approved]))
 
         #expect(reasons(board) == ["F1:maybe": "2 replies to your review comments."])
         #expect(board.item(withID: "F1:maybe")?.since == Fixtures.ago(hours: 9))
@@ -86,7 +86,7 @@ struct MaybeTests {
         let neverSpoke = Fixtures.issue("I8", number: 91, author: "bob", comments: [
             Fixtures.said("bob", at: Fixtures.ago(days: 3)),
         ])
-        let board = board(followUps: Fixtures.followUps(involved: [pull, quiet], talked: [issue, neverSpoke]))
+        let board = makeBoard(followUps: Fixtures.followUps(involved: [pull, quiet], talked: [issue, neverSpoke]))
 
         #expect(reasons(board) == [
             "F1:maybe": "dave commented after you.",
@@ -98,7 +98,7 @@ struct MaybeTests {
     @Test func oldFollowUpsAreHistory() {
         let stale = Fixtures.followed("F1", number: 70, myReview: .changesRequested,
                                       reviewedAt: Fixtures.ago(days: 90), lastCommit: Fixtures.ago(days: 45))
-        #expect(board(followUps: Fixtures.followUps(reviewed: [stale])).items(in: .maybe).isEmpty)
+        #expect(makeBoard(followUps: Fixtures.followUps(reviewed: [stale])).items(in: .maybe).isEmpty)
     }
 
     @Test func bringingABranchUpToDateIsNotANewCommit() {
@@ -106,7 +106,7 @@ struct MaybeTests {
             "F1", number: 70, myReview: .changesRequested,
             lastCommit: Fixtures.ago(days: 4), broughtUpToDate: Fixtures.ago(hours: 5)
         )
-        #expect(board(followUps: Fixtures.followUps(reviewed: [merged])).items(in: .maybe).isEmpty)
+        #expect(makeBoard(followUps: Fixtures.followUps(reviewed: [merged])).items(in: .maybe).isEmpty)
     }
 
     // MARK: My own pull requests
@@ -129,7 +129,7 @@ struct MaybeTests {
                 Fixtures.said("erin", at: Fixtures.ago(hours: 3)),
             ]),
         ])
-        let board = board(mine: [withReviewers, answered, ready], followUps: said)
+        let board = makeBoard(mine: [withReviewers, answered, ready], followUps: said)
 
         #expect(reasons(board) == [
             "W:maybe": "dave commented after your last change.",
@@ -151,7 +151,7 @@ struct MaybeTests {
             // An approval that only signs off decodes without a note.
             Fixtures.activity("P", verdicts: [Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 4))]),
         ])
-        let board = board(mine: [noted, plain], followUps: said)
+        let board = makeBoard(mine: [noted, plain], followUps: said)
 
         #expect(reasons(board) == ["N:maybe": "bob approved with a note."])
         let guess = try #require(board.item(withID: "N:maybe"))
@@ -180,7 +180,7 @@ struct MaybeTests {
                 Fixtures.said("bob", at: Fixtures.ago(hours: 20), note: "On my list for this week"),
             ], verdicts: [approval]),
         ])
-        let board = board(mine: [approved("A", 80), approved("B", 81), approved("C", 82)], followUps: said)
+        let board = makeBoard(mine: [approved("A", 80), approved("B", 81), approved("C", 82)], followUps: said)
 
         #expect(reasons(board) == ["A:maybe": "bob approved with a note."])
         #expect(board.item(withID: "A:maybe")?.quote == "Hold this until the copy is final, please")
@@ -195,7 +195,7 @@ struct MaybeTests {
             Fixtures.activity("Replied", comments: [Fixtures.said(Fixtures.me, at: Fixtures.ago(hours: 2))], verdicts: [note]),
             Fixtures.activity("InThread", verdicts: [note], repliedInReview: Fixtures.ago(hours: 2)),
         ])
-        let board = board(
+        let board = makeBoard(
             mine: [approved("Merged", 80), approved("Pushed", 81), approved("Replied", 82), approved("InThread", 83)],
             followUps: said
         )
@@ -211,7 +211,7 @@ struct MaybeTests {
                 Fixtures.review("erin", .commented, at: Fixtures.ago(hours: 4)),
             ]),
         ])
-        let board = board(mine: [withReviewers], followUps: said)
+        let board = makeBoard(mine: [withReviewers], followUps: said)
         #expect(reasons(board) == ["W:maybe": "dave commented after your last change."])
         #expect(board.item(withID: "W:maybe")?.quote == "Shouldn't the worker do this?")
     }
@@ -225,7 +225,7 @@ struct MaybeTests {
                 verdicts: [Fixtures.review("bob", .approved, at: Fixtures.ago(hours: 6), note: "Two small things inline")]
             ),
         ])
-        let board = board(mine: [approved], followUps: said)
+        let board = makeBoard(mine: [approved], followUps: said)
         #expect(board.items(in: .maybe).isEmpty)
         let item = try #require(board.item(withID: "X"))
         #expect(item.kind == .needsAuthor)
@@ -240,9 +240,9 @@ struct MaybeTests {
             Fixtures.said(Fixtures.me, at: Fixtures.ago(days: 4)),
             Fixtures.said("bob", at: Fixtures.ago(days: 1)),
         ])
-        let board = board(
+        let board = makeBoard(
             direct: [Fixtures.reviewA],
-            mentions: Fixtures.mentionsData([Fixtures.t1]),
+            mentions: Fixtures.mentionsData([Fixtures.unansweredMention]),
             followUps: Fixtures.followUps(reviewed: [requested], talked: [mentioned])
         )
         // A is a review request and T1 an unanswered mention already.
@@ -253,7 +253,7 @@ struct MaybeTests {
 
     @Test func guessesNeverCountOrRank() {
         let pushed = Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5))
-        let board = board(followUps: Fixtures.followUps(reviewed: [pushed]))
+        let board = makeBoard(followUps: Fixtures.followUps(reviewed: [pushed]))
         #expect(board.count(for: .maybe) == 1)
         #expect(board.waitingCount == 0)
         #expect(board.picks.isEmpty)
@@ -264,16 +264,16 @@ struct MaybeTests {
     @Test func hidingAGuessKeepsItAwayUntilSomethingChanges() throws {
         let pushed = Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5))
         let followUps = Fixtures.followUps(reviewed: [pushed])
-        let stamp = try #require(board(followUps: followUps).item(withID: "F1:maybe")?.hideStamp)
+        let stamp = try #require(makeBoard(followUps: followUps).item(withID: "F1:maybe")?.hideStamp)
 
         let hideStamps = ["F1:maybe": stamp]
-        let after = board(followUps: followUps, hideStamps: hideStamps)
+        let after = makeBoard(followUps: followUps, hideStamps: hideStamps)
         #expect(after.items(in: .maybe).isEmpty)
         #expect(after.hiddenIDs == ["F1:maybe"])
         #expect(HiddenItems.pruned(hideStamps, board: after, scopeIsAll: true, mentionsLoaded: true, followUpsLoaded: true) == hideStamps)
 
         // A failed follow-ups request can't tell whether the guess still stands.
-        let without = board(followUps: Fixtures.followUps())
+        let without = makeBoard(followUps: Fixtures.followUps())
         #expect(HiddenItems.pruned(hideStamps, board: without, scopeIsAll: true, mentionsLoaded: true, followUpsLoaded: false) == hideStamps)
         #expect(HiddenItems.pruned(hideStamps, board: without, scopeIsAll: true, mentionsLoaded: true, followUpsLoaded: true).isEmpty)
     }
@@ -324,7 +324,7 @@ struct MaybeTests {
           "mine": {"nodes": []}
         }}
         """
-        let envelope = try GitHubJSON.decoder().decode(GraphQLEnvelope<FollowUpsData>.self, from: Data(json.utf8))
+        let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<FollowUpsData>.self, from: Data(json.utf8))
         let followUps = try #require(envelope.data)
         let now = try #require(GitHubJSON.parseDate("2027-01-15T00:00:00Z"))
         let board = BoardBuilder.build(
@@ -342,7 +342,7 @@ struct MaybeTests {
 @Suite("Maybe setting")
 @MainActor
 struct MaybeSettingTests {
-    private func model() -> AppModel {
+    private func makeModel() -> AppModel {
         let pushed = Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5))
         return AppModel.sample(
             board: Fixtures.boardData(),
@@ -353,7 +353,7 @@ struct MaybeSettingTests {
     }
 
     @Test func guessesFollowTheRankingInStartHere() {
-        let model = model()
+        let model = makeModel()
         #expect(model.showsMaybe)
         #expect(model.maybePreview.map(\.id) == ["F1:maybe"])
         #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id) + ["F1:maybe"])
@@ -363,12 +363,12 @@ struct MaybeSettingTests {
     }
 
     @Test func turningThemOffRemovesTheListAndThePreview() {
-        let model = model()
-        model.selection = .maybe
+        let model = makeModel()
+        model.selectedSection = .maybe
         model.selectedItemID = "F1:maybe"
         model.showsMaybe = false
 
-        #expect(model.selection == .start)
+        #expect(model.selectedSection == .start)
         #expect(model.selectedItemID == nil)
         #expect(model.maybePreview.isEmpty)
         #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id))
@@ -377,8 +377,8 @@ struct MaybeSettingTests {
     }
 
     @Test func hidingAGuessFromItsRow() {
-        let model = model()
-        model.selection = .maybe
+        let model = makeModel()
+        model.selectedSection = .maybe
         let item = model.visibleItems[0]
         model.hide(item)
         #expect(model.visibleItems.isEmpty)

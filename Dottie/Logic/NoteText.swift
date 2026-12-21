@@ -96,7 +96,7 @@ nonisolated enum NotePiece: Hashable, Sendable {
     }
 
     /// GitHub sends an issue link on to the pull request when the number is one.
-    static func link(repo: String, number: Int) -> URL? {
+    static func link(to number: Int, in repo: String) -> URL? {
         URL(string: "https://github.com/\(repo)/issues/\(number)")
     }
 }
@@ -141,7 +141,7 @@ nonisolated struct Pin: Codable, Hashable, Sendable {
             labels: [ItemLabel(text: place)]
         )
         item.isPinned = true
-        item.isKept = true
+        item.isKeptByPin = true
         return item
     }
 }

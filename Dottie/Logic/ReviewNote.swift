@@ -5,9 +5,9 @@ nonisolated enum ReviewNote {
     /// An approval is often just a sign-off ("LGTM, thanks!"), so of those only the ones
     /// that ask for something count. Any other review with words in it does.
     static func excerpt(of body: String, isApproval: Bool) -> String? {
-        let text = MarkdownExcerpt.plain(body)
+        let text = Markdown.plainText(of: body)
         guard !text.isEmpty, !isApproval || asksForSomething(text) else { return nil }
-        return MarkdownExcerpt.make(body)
+        return Markdown.excerpt(of: body)
     }
 
     /// A guess from the wording: a question, or a word reviewers use when they approve

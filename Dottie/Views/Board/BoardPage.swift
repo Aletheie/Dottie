@@ -77,14 +77,14 @@ struct BoardPage<Content: View>: View {
         }
         .overlay {
             if isEmpty {
-                QuietState(title: model.isFiltering ? "Nothing here matches the filter." : emptyText)
+                BoardPlaceholder(title: model.isFiltering ? "Nothing here matches the filter." : emptyText)
                     .allowsHitTesting(false)
             }
         }
     }
 
     private func move(_ direction: MoveCommandDirection) {
-        let move: GridMap<BoardItem.ID>.Move
+        let move: GridMap<BoardItem.ID>.Direction
         switch direction {
         case .left: move = .left
         case .right: move = .right
@@ -98,7 +98,7 @@ struct BoardPage<Content: View>: View {
         for run in runs {
             map.add(run.ids, columns: run.isWide ? 1 : columns)
         }
-        if let next = map.neighbour(of: model.selectedItem?.id, moving: move) {
+        if let next = map.neighbor(of: model.selectedItem?.id, moving: move) {
             model.selectedItemID = next
         }
     }

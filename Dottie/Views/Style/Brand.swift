@@ -6,10 +6,10 @@ import SwiftUI
 // Color.brandInk and Color.brandSpot from them.
 
 extension Color {
-    static let fieldTop = Color(red: 0.29, green: 0.25, blue: 0.72)
-    static let fieldGlow = Color(red: 0.42, green: 0.36, blue: 0.88)
-    static let fieldBottom = Color(red: 0.10, green: 0.09, blue: 0.30)
-    static let fieldSpot = Color(red: 0.725, green: 0.702, blue: 1)
+    static let brandBackgroundTop = Color(red: 0.29, green: 0.25, blue: 0.72)
+    static let brandBackgroundGlow = Color(red: 0.42, green: 0.36, blue: 0.88)
+    static let brandBackgroundBottom = Color(red: 0.10, green: 0.09, blue: 0.30)
+    static let brandBackgroundSpot = Color(red: 0.725, green: 0.702, blue: 1)
 }
 
 // MARK: - The mark
@@ -52,7 +52,7 @@ struct DottieMark: View {
         }
 
         static let brand = Palette(dot: Color.brandInk, spot: Color.brandSpot)
-        static let field = Palette(dot: Color.white, spot: Color.fieldSpot)
+        static let onBrandBackground = Palette(dot: Color.white, spot: Color.brandBackgroundSpot)
         static let quiet = Palette(dot: .quaternary, spot: .tertiary)
     }
 
@@ -115,9 +115,9 @@ struct Wordmark: View {
     }
 }
 
-// MARK: - The field
+// MARK: - The background
 
-struct BrandField: View {
+struct BrandBackground: View {
     var body: some View {
         MeshGradient(
             width: 3,
@@ -128,9 +128,10 @@ struct BrandField: View {
                 [0, 1], [0.5, 1], [1, 1],
             ],
             colors: [
-                .fieldTop, .fieldGlow, .fieldTop,
-                .fieldTop, .fieldGlow, Color.fieldTop.mix(with: .fieldBottom, by: 0.45),
-                .fieldBottom, .fieldBottom, .fieldBottom,
+                .brandBackgroundTop, .brandBackgroundGlow, .brandBackgroundTop,
+                .brandBackgroundTop, .brandBackgroundGlow,
+                Color.brandBackgroundTop.mix(with: .brandBackgroundBottom, by: 0.45),
+                .brandBackgroundBottom, .brandBackgroundBottom, .brandBackgroundBottom,
             ]
         )
     }
@@ -140,10 +141,10 @@ struct BrandField: View {
 
 /// The mark as a template image, so the system colours it to suit the menu bar.
 enum MenuBarMark {
-    static let filled = image(isHollow: false)
-    static let hollow = image(isHollow: true)
+    static let filled = makeImage(isHollow: false)
+    static let hollow = makeImage(isHollow: true)
 
-    private static func image(isHollow: Bool) -> NSImage {
+    private static func makeImage(isHollow: Bool) -> NSImage {
         let side: CGFloat = 16
         let line: CGFloat = 1.5
         // Flipped, so "up and to the right" means the same here as in SwiftUI.
@@ -176,9 +177,9 @@ enum MenuBarMark {
             DottieMark(size: 72, isHollow: true)
             DottieMark(size: 72, palette: .quiet)
             DottieMark(size: 72, palette: .quiet, isHollow: true)
-            DottieMark(size: 72, palette: .field)
+            DottieMark(size: 72, palette: .onBrandBackground)
                 .padding(24)
-                .background { BrandField() }
+                .background { BrandBackground() }
                 .clipShape(.rect(cornerRadius: 28))
         }
         HStack(alignment: .firstTextBaseline, spacing: 24) {

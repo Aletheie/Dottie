@@ -1,14 +1,14 @@
 import Foundation
 
-nonisolated enum MarkdownExcerpt {
+nonisolated enum Markdown {
     private static let limit = 180
 
-    static func make(_ body: String) -> String {
-        plain(body).shortened(to: limit)
+    static func excerpt(of body: String) -> String {
+        plainText(of: body).shortened(to: limit)
     }
 
     /// The words of a body on one line, without code, images, quotations and markup.
-    static func plain(_ body: String) -> String {
+    static func plainText(of body: String) -> String {
         var text = body.replacingOccurrences(of: "\r\n", with: "\n")
 
         // A code fence or an HTML comment left open runs to the end of the body.

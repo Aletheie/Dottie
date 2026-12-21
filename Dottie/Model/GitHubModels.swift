@@ -197,7 +197,7 @@ nonisolated struct ParentCount: Codable, Sendable {
     var totalCount: Int?
 }
 
-nonisolated struct CommitRef: Codable, Sendable {
+nonisolated struct Commit: Codable, Sendable {
     var statusCheckRollup: StatusRollup?
     var committedDate: Date?
     var author: CommitAuthor?
@@ -207,7 +207,7 @@ nonisolated struct CommitRef: Codable, Sendable {
 }
 
 nonisolated struct CommitNode: Codable, Sendable {
-    var commit: CommitRef?
+    var commit: Commit?
 }
 
 nonisolated struct ReviewRequestNode: Codable, Sendable {
@@ -244,7 +244,7 @@ nonisolated struct TimelineNode: Codable, Sendable {
     var requestedReviewer: UserRef?
 }
 
-/// What a pull request, an issue and a mention share, with one fallback each
+/// What a pull request, an issue and a conversation share, with one fallback each
 /// for the fields GitHub can leave out.
 nonisolated protocol ListedNode {
     var number: Int? { get }
@@ -317,7 +317,7 @@ nonisolated struct IssueNode: Codable, Sendable, ListedNode {
     var pulls: Connection<PullRequestStub>?
 }
 
-nonisolated struct MentionNode: Codable, Sendable, ListedNode {
+nonisolated struct ConversationNode: Codable, Sendable, ListedNode {
     var typename: String?
     var id: String?
     var number: Int?
@@ -373,8 +373,8 @@ typealias ReleasesData = [String: ReleaseRepository?]
 
 nonisolated struct MentionsData: Codable, Sendable {
     var viewer: UserRef?
-    var prs: SearchResult<MentionNode>?
-    var issues: SearchResult<MentionNode>?
+    var prs: SearchResult<ConversationNode>?
+    var issues: SearchResult<ConversationNode>?
 }
 
 nonisolated struct OwnersData: Codable, Sendable {
@@ -407,7 +407,7 @@ nonisolated enum GitHubJSON {
         return try? Date(string, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
 
-    static func decoder() -> JSONDecoder {
+    static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -420,7 +420,7 @@ nonisolated enum GitHubJSON {
         return decoder
     }
 
-    static func encoder() -> JSONEncoder {
+    static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return encoder

@@ -1,5 +1,5 @@
 nonisolated struct GridMap<ID: Hashable & Sendable>: Sendable {
-    enum Move: Sendable {
+    enum Direction: Sendable {
         case left
         case right
         case up
@@ -17,11 +17,11 @@ nonisolated struct GridMap<ID: Hashable & Sendable>: Sendable {
         }
     }
 
-    func neighbour(of id: ID?, moving move: Move) -> ID? {
+    func neighbor(of id: ID?, moving direction: Direction) -> ID? {
         guard let id, let place = place(of: id) else { return rows.first?.first }
         let row = rows[place.row]
 
-        switch move {
+        switch direction {
         case .left:
             if place.column > 0 { return row[place.column - 1] }
             return place.row > 0 ? rows[place.row - 1].last : id

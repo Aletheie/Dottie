@@ -56,7 +56,7 @@ struct ItemCard: View {
                         Text(item.titleParts.subject)
                             .fontWeight(.medium)
                             .lineLimit(2)
-                            .foregroundStyle(item.isUncertain || item.isQueued ? .secondary : .primary)
+                            .foregroundStyle(item.isUncertain || item.mergesAfterParent ? .secondary : .primary)
                         WaitText(item: item)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,7 +181,7 @@ private struct SelectableCard: ViewModifier {
                 Button("Open in browser") {
                     model.open(item)
                 }
-                if item.isOwnPull {
+                if item.isOwnPullRequest {
                     Toggle("Wait for two approvals", isOn: Binding {
                         item.waitsForTwoApprovals
                     } set: { waits in
@@ -193,7 +193,7 @@ private struct SelectableCard: ViewModifier {
                 } set: { pinned in
                     model.setPinned(pinned, for: item)
                 })
-                Button(item.isKept ? "Unpin and remove" : "Hide") {
+                Button(item.isKeptByPin ? "Unpin and remove" : "Hide") {
                     model.hide(item)
                 }
             }
@@ -315,7 +315,7 @@ private struct OriginLine: View {
 
     private var text: String {
         let isOwn = Login.isSame(item.author, as: model.board.login)
-        return item.author.isEmpty || isOwn ? item.place : "\(item.place) · by \(item.author)"
+        return item.author.isEmpty || isOwn ? item.origin : "\(item.origin) · by \(item.author)"
     }
 }
 

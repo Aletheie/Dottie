@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Review comments on my pull requests")
 struct OpenCommentTests {
-    private func board(
+    private func makeBoard(
         _ pr: PullRequestNode,
         _ activity: PullRequestNode?,
         twoApprovalIDs: Set<String> = []
@@ -24,7 +24,7 @@ struct OpenCommentTests {
 
     @Test func approvedWithAnOpenCommentIsNotReady() throws {
         let pr = Fixtures.pr("P", number: 9, decision: .approved, checks: "SUCCESS", reviews: [.approved], unresolved: 1)
-        let board = board(pr, Fixtures.activity("P", threads: [bobAsked()]))
+        let board = makeBoard(pr, Fixtures.activity("P", threads: [bobAsked()]))
 
         let item = try #require(board.item(withID: "P"))
         #expect(item.kind == .needsAuthor)
@@ -42,7 +42,7 @@ struct OpenCommentTests {
     @Test func aPushDoesNotSettleAnOpenComment() {
         let pr = Fixtures.pr("P", number: 9, decision: .approved, checks: "SUCCESS")
         let activity = Fixtures.activity("P", lastCommit: Fixtures.ago(hours: 2), threads: [bobAsked()])
-        #expect(board(pr, activity).item(withID: "P")?.kind == .needsAuthor)
+        #expect(makeBoard(pr, activity).item(withID: "P")?.kind == .needsAuthor)
     }
 
     @Test func onlyThreadsWhereAReviewerSpokeLastCount() throws {
@@ -52,7 +52,7 @@ struct OpenCommentTests {
             Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(hours: 5), resolved: true),
             Fixtures.thread(openedBy: "lint[bot]", lastBy: "lint[bot]", at: Fixtures.ago(hours: 1)),
         ])
-        let item = try #require(board(pr, activity).item(withID: "P"))
+        let item = try #require(makeBoard(pr, activity).item(withID: "P"))
         #expect(item.kind == .ready)
         #expect(item.labelTexts == ["approved", "checks passed", "3 unresolved threads"])
     }
@@ -64,7 +64,7 @@ struct OpenCommentTests {
             Fixtures.thread(openedBy: "bob", lastBy: "bob", at: Fixtures.ago(hours: 30)),
             Fixtures.thread(openedBy: Fixtures.me, lastBy: "carol", at: Fixtures.ago(hours: 4)),
         ])
-        let board = board(pr, activity)
+        let board = makeBoard(pr, activity)
         let item = try #require(board.item(withID: "P"))
         #expect(item.kind == .needsAuthor)
         #expect(item.labelTexts == ["3 comments to answer"])
@@ -74,7 +74,7 @@ struct OpenCommentTests {
 
     @Test func somethingBrokenStillComesFirst() throws {
         let pr = Fixtures.pr("P", number: 9, decision: .changesRequested, checks: "FAILURE", unresolved: 1)
-        let board = board(pr, Fixtures.activity("P", threads: [bobAsked()]))
+        let board = makeBoard(pr, Fixtures.activity("P", threads: [bobAsked()]))
         let item = try #require(board.item(withID: "P"))
         #expect(item.labelTexts == ["changes requested", "checks failing", "1 comment to answer"])
         #expect(item.since == pr.updatedAt)
@@ -87,7 +87,7 @@ struct OpenCommentTests {
 
     @Test func withoutFollowUpsThePullRequestStaysWhereItWas() throws {
         let pr = Fixtures.pr("P", number: 9, decision: .approved, checks: "SUCCESS", unresolved: 1)
-        let item = try #require(board(pr, nil).item(withID: "P"))
+        let item = try #require(makeBoard(pr, nil).item(withID: "P"))
         #expect(item.kind == .ready)
         #expect(item.labelTexts == ["approved", "checks passed", "1 unresolved thread"])
     }
@@ -95,7 +95,7 @@ struct OpenCommentTests {
 
 @Suite("Two approvals")
 struct TwoApprovalTests {
-    private func board(_ mine: [PullRequestNode], twoApprovalIDs: Set<String>) -> Board {
+    private func makeBoard(_ mine: [PullRequestNode], twoApprovalIDs: Set<String>) -> Board {
         BoardBuilder.build(
             board: Fixtures.boardData(direct: [], anyone: [], mine: mine, assigned: [], created: []),
             mentions: nil,
@@ -112,7 +112,7 @@ struct TwoApprovalTests {
     )
 
     @Test func oneApprovalIsEnoughUnlessAsked() {
-        let board = board([once, twice], twoApprovalIDs: [])
+        let board = makeBoard([once, twice], twoApprovalIDs: [])
         #expect(board.ids(in: .ready) == ["One", "Two"])
         #expect(board.item(withID: "One")?.labelTexts == ["approved", "checks passed"])
         #expect(board.item(withID: "Two")?.labelTexts == ["2 approvals", "checks passed"])
@@ -121,7 +121,7 @@ struct TwoApprovalTests {
     }
 
     @Test func heldBackUntilTheSecondApproval() throws {
-        let board = board([once, twice], twoApprovalIDs: ["One", "Two"])
+        let board = makeBoard([once, twice], twoApprovalIDs: ["One", "Two"])
         #expect(board.ids(in: .ready) == ["Two"])
 
         let item = try #require(board.item(withID: "One"))
@@ -135,7 +135,7 @@ struct TwoApprovalTests {
     @Test func labelsWhileWaitingForTheSecondOne() {
         let nobodyAsked = Fixtures.pr("A", number: 11, decision: .approved, checks: "PENDING", reviews: [.approved])
         let notReviewed = Fixtures.pr("B", number: 12, decision: .reviewRequired, reviewers: ["bob"])
-        let board = board([nobodyAsked, notReviewed], twoApprovalIDs: ["A", "B"])
+        let board = makeBoard([nobodyAsked, notReviewed], twoApprovalIDs: ["A", "B"])
         #expect(board.item(withID: "A")?.labelTexts == ["1 of 2 approvals", "checks running", "nobody else is asked"])
         #expect(board.item(withID: "B")?.labelTexts == ["0 of 2 approvals", "waiting on bob"])
     }
@@ -159,7 +159,7 @@ struct TwoApprovalSettingTests {
         let once = Fixtures.pr("One", number: 9, decision: .approved, checks: "SUCCESS", reviews: [.approved])
         let model = AppModel.sample(board: Fixtures.boardData(mine: [once]), now: Fixtures.now)
         let item = try #require(model.board.item(withID: "One"))
-        #expect(item.isOwnPull)
+        #expect(item.isOwnPullRequest)
         #expect(item.kind == .ready)
 
         model.setWaitsForTwoApprovals(true, for: item)
@@ -175,8 +175,8 @@ struct TwoApprovalSettingTests {
         let model = AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
         let review = try #require(model.board.item(withID: "A"))
         let issue = try #require(model.board.item(withID: "I1"))
-        #expect(!review.isOwnPull)
-        #expect(!issue.isOwnPull)
+        #expect(!review.isOwnPullRequest)
+        #expect(!issue.isOwnPullRequest)
 
         let before = model.board
         model.setWaitsForTwoApprovals(true, for: review)
@@ -258,7 +258,7 @@ struct ReviewNoteTests {
              "body": "Could this wait for the next release?"}]},
           "recentThreads": {"nodes": []}}]}}}
         """
-        let envelope = try GitHubJSON.decoder().decode(GraphQLEnvelope<FollowUpsData>.self, from: Data(json.utf8))
+        let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<FollowUpsData>.self, from: Data(json.utf8))
         let followUps = try #require(envelope.data)
         let activity = try #require(followUps.mine?.items.first)
         #expect(activity.verdicts?.items.map(\.note) == ["Fine, but rename the flag first", nil])
@@ -266,13 +266,13 @@ struct ReviewNoteTests {
         #expect(activity.lastChange == GitHubJSON.parseDate("2027-01-11T08:00:00Z"))
 
         let feedback = Feedback(activity, me: Fixtures.me)
-        #expect(feedback.remarks.map(\.who) == ["bob", "dave"])
+        #expect(feedback.remarks.map(\.author) == ["bob", "dave"])
         #expect(feedback.approvalNote?.text == "Fine, but rename the flag first")
 
-        let stored = String(decoding: try GitHubJSON.encoder().encode(followUps), as: UTF8.self)
+        let stored = String(decoding: try GitHubJSON.makeEncoder().encode(followUps), as: UTF8.self)
         #expect(!stored.contains("\"body\""))
         #expect(!stored.contains("**rename**"))
-        let reloaded = try GitHubJSON.decoder().decode(FollowUpsData.self, from: Data(stored.utf8))
+        let reloaded = try GitHubJSON.makeDecoder().decode(FollowUpsData.self, from: Data(stored.utf8))
         #expect(Feedback(try #require(reloaded.mine?.items.first), me: Fixtures.me) == feedback)
     }
 }

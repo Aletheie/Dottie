@@ -6,7 +6,7 @@ struct DottieApp: App {
     private let model = AppModel.shared
 
     var body: some Scene {
-        Window("Dottie", id: MainWindow.id) {
+        Window("Dottie", id: MainWindow.windowID) {
             MainWindow()
                 .environment(model)
         }

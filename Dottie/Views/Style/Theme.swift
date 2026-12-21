@@ -39,8 +39,8 @@ extension SectionKind {
 
 extension BoardItem {
     var dotShape: DotShape {
-        if isKept { return .ring }
-        if isQueued || isUncertain || isDraft { return .dashed }
+        if isKeptByPin { return .ring }
+        if mergesAfterParent || isUncertain || isDraft { return .dashed }
         switch kind {
         case .reviewDirect, .mentions, .ready, .needsAuthor: return .solid
         case .reviewTeam, .withReviewers: return .half

@@ -53,9 +53,9 @@ private struct ListSettings: View {
     @Environment(AppModel.self) private var model
     @State private var limitsOwners = false
     @State private var branchText = ""
-    @FocusState private var branchFocused: Bool
+    @FocusState private var isBranchFocused: Bool
     @State private var notesRepositoryText = ""
-    @FocusState private var notesRepositoryFocused: Bool
+    @FocusState private var isNotesRepositoryFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -63,7 +63,7 @@ private struct ListSettings: View {
         Form {
             Section {
                 TextField("High-priority branch", text: $branchText, prompt: Text(PriorityBranch.defaultPrefix))
-                    .focused($branchFocused)
+                    .focused($isBranchFocused)
                     .autocorrectionDisabled()
                     .onSubmit { model.setPriorityBranchPrefix(branchText) }
             } footer: {
@@ -80,9 +80,9 @@ private struct ListSettings: View {
                 TextField(
                     "Repository for notes",
                     text: $notesRepositoryText,
-                    prompt: Text(model.board.commonRepository ?? "owner/name")
+                    prompt: Text(model.board.mostCommonRepository ?? "owner/name")
                 )
-                .focused($notesRepositoryFocused)
+                .focused($isNotesRepositoryFocused)
                 .autocorrectionDisabled()
                 .onSubmit { model.setNotesRepository(notesRepositoryText) }
             } footer: {
@@ -100,7 +100,7 @@ private struct ListSettings: View {
                     if let warning = model.ownersWarning {
                         SettingsNote(warning)
                     } else if model.owners.isEmpty {
-                        SettingsNote(model.ownersLoaded ? "No organizations to choose from." : "Loading from GitHub")
+                        SettingsNote(model.hasLoadedOwners ? "No organizations to choose from." : "Loading from GitHub")
                     }
                     ForEach(model.owners) { owner in
                         Toggle(isOn: selected(owner)) {
@@ -127,11 +127,11 @@ private struct ListSettings: View {
         }
         // A text field has no single moment of being done: the branch is also saved
         // when the field loses focus and when the pane closes.
-        .onChange(of: branchFocused) {
-            if !branchFocused { model.setPriorityBranchPrefix(branchText) }
+        .onChange(of: isBranchFocused) {
+            if !isBranchFocused { model.setPriorityBranchPrefix(branchText) }
         }
-        .onChange(of: notesRepositoryFocused) {
-            if !notesRepositoryFocused { model.setNotesRepository(notesRepositoryText) }
+        .onChange(of: isNotesRepositoryFocused) {
+            if !isNotesRepositoryFocused { model.setNotesRepository(notesRepositoryText) }
         }
         .onDisappear {
             model.setNotesRepository(notesRepositoryText)
@@ -155,7 +155,7 @@ private struct ListSettings: View {
         Binding {
             model.isSelected(owner)
         } set: { isOn in
-            model.setOwner(owner, selected: isOn)
+            model.setSelected(isOn, for: owner)
         }
     }
 }
@@ -165,9 +165,9 @@ struct LaunchAtLoginToggle: View {
 
     var body: some View {
         Toggle("Launch at login", isOn: Binding {
-            model.launchAtLogin
+            model.launchesAtLogin
         } set: { enabled in
-            model.setLaunchAtLogin(enabled)
+            model.setLaunchesAtLogin(enabled)
         })
     }
 }

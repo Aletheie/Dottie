@@ -27,9 +27,9 @@ struct SidebarView: View {
     /// A list is always selected: a click on empty space keeps the current one.
     private var selection: Binding<SectionKind?> {
         Binding {
-            model.selection
+            model.selectedSection
         } set: { kind in
-            if let kind { model.selection = kind }
+            if let kind { model.selectedSection = kind }
         }
     }
 }
@@ -91,7 +91,7 @@ private struct HiddenItemsFooter: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 4)
             Button("Show") {
-                model.showHiddenItems()
+                model.unhideAll()
             }
             .buttonStyle(.borderless)
             .help("Show hidden items")

@@ -17,12 +17,12 @@ struct GridMapTests {
     }
 
     @Test func nothingSelectedStartsAtTheFirstCard() {
-        #expect(Self.map.neighbour(of: nil, moving: .down) == "lead")
-        #expect(Self.map.neighbour(of: "gone", moving: .left) == "lead")
-        #expect(GridMap<String>().neighbour(of: nil, moving: .down) == nil)
+        #expect(Self.map.neighbor(of: nil, moving: .down) == "lead")
+        #expect(Self.map.neighbor(of: "gone", moving: .left) == "lead")
+        #expect(GridMap<String>().neighbor(of: nil, moving: .down) == nil)
     }
 
-    static let moves: [(from: String, move: GridMap<String>.Move, to: String)] = [
+    static let moves: [(from: String, move: GridMap<String>.Direction, to: String)] = [
         // Left and right follow the reading order, across rows.
         (from: "a", move: .right, to: "b"),
         (from: "b", move: .right, to: "c"),
@@ -44,8 +44,8 @@ struct GridMapTests {
     ]
 
     @Test(arguments: moves)
-    func arrowKeysMoveTheSelection(from: String, move: GridMap<String>.Move, to: String) {
-        #expect(Self.map.neighbour(of: from, moving: move) == to)
+    func arrowKeysMoveTheSelection(from: String, move: GridMap<String>.Direction, to: String) {
+        #expect(Self.map.neighbor(of: from, moving: move) == to)
     }
 
     @Test func aColumnCountBelowOneIsOneColumn() {

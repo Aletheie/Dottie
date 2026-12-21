@@ -69,8 +69,8 @@ struct BoardSectionTests {
 
     @Test func changesRequestedInAReviewCountsWithoutADecision() {
         let state = PRState(Fixtures.pr("X", number: 9, decision: nil, reviews: [.approved, .changesRequested]))
-        #expect(state.changesRequested)
-        #expect(!state.approved)
+        #expect(state.hasChangesRequested)
+        #expect(!state.isApproved)
     }
 
     @Test func waitingLabelsCoverReviewersChecksAndThreads() {
@@ -114,7 +114,7 @@ struct BoardSectionTests {
 
     @Test func reviewWithoutRequestEventsCountsFromCreation() {
         let pr = Fixtures.pr("R", number: 22, author: "carol", created: Fixtures.ago(days: 6))
-        #expect(BoardBuilder.requestedAt(pr, me: Fixtures.me) == Fixtures.ago(days: 6))
+        #expect(BoardBuilder.requestDate(of: pr, me: Fixtures.me) == Fixtures.ago(days: 6))
     }
 
     @Test func draftReviewIsLabelledAndNotLate() throws {
@@ -187,7 +187,7 @@ struct BoardSectionTests {
           ]}},
          "errors": [{"message": "Resource not accessible"}]}
         """
-        let envelope = try GitHubJSON.decoder().decode(GraphQLEnvelope<BoardData>.self, from: Data(json.utf8))
+        let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<BoardData>.self, from: Data(json.utf8))
         let data = try #require(envelope.data)
         #expect(envelope.errors?.elements.first?.message == "Resource not accessible")
         #expect(data.mine?.items.count == 2)

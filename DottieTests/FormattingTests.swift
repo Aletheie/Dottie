@@ -98,8 +98,8 @@ struct SearchQueryTests {
         #expect(queries.mine == "is:open is:pr author:@me archived:false sort:updated-desc")
         #expect(queries.assigned == "is:open is:issue assignee:@me archived:false sort:updated-desc")
         #expect(queries.created == "is:open is:issue author:@me archived:false sort:updated-desc")
-        #expect(queries.mentionsPR == "is:open is:pr mentions:@me archived:false sort:updated-desc")
-        #expect(queries.mentionsIssue == "is:open is:issue mentions:@me archived:false sort:updated-desc")
+        #expect(queries.mentionsInPullRequests == "is:open is:pr mentions:@me archived:false sort:updated-desc")
+        #expect(queries.mentionsInIssues == "is:open is:issue mentions:@me archived:false sort:updated-desc")
         #expect(queries.reviewed == "is:open is:pr reviewed-by:@me -author:@me archived:false sort:updated-desc")
         #expect(queries.involved == "is:open is:pr involves:@me -author:@me archived:false sort:updated-desc")
         #expect(queries.talked == "is:open is:issue commenter:@me -author:@me -assignee:@me archived:false sort:updated-desc")
@@ -113,7 +113,8 @@ struct SearchQueryTests {
         #expect(queries.mine == "is:open is:pr author:@me archived:false org:acme sort:updated-desc")
         let all = [
             queries.direct, queries.anyone, queries.mine, queries.assigned, queries.created,
-            queries.mentionsPR, queries.mentionsIssue, queries.reviewed, queries.involved, queries.talked, queries.merged,
+            queries.mentionsInPullRequests, queries.mentionsInIssues, queries.reviewed, queries.involved,
+            queries.talked, queries.merged,
         ]
         #expect(all.allSatisfy { $0.contains(" org:acme ") && $0.hasSuffix("sort:updated-desc") })
         #expect(scope.summary == "Only acme")
@@ -202,9 +203,9 @@ struct TitlePartsTests {
     @Test func placeNamesTheScope() {
         var item = Fixtures.board().item(withID: "A")
         item?.title = "feat(console): add the filters menu"
-        #expect(item?.place == item.map { "\($0.reference) · console" })
+        #expect(item?.origin == item.map { "\($0.reference) · console" })
         item?.title = "Add the filters menu"
-        #expect(item?.place == item?.reference)
+        #expect(item?.origin == item?.reference)
     }
 }
 

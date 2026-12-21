@@ -3,8 +3,8 @@ import Foundation
 /// What reviewers left on one of the user's own pull requests that the user hasn't answered.
 nonisolated struct Feedback: Hashable, Sendable {
     struct Remark: Hashable, Sendable {
-        var who: String
-        var at: Date
+        var author: String
+        var date: Date
         /// A short excerpt of what they wrote, where there were words to read.
         var text: String?
         var isApproval = false
@@ -12,7 +12,7 @@ nonisolated struct Feedback: Hashable, Sendable {
 
     /// Open review threads where a reviewer has the last word. A push doesn't settle these,
     /// only an answer or resolving the thread does.
-    var openComments = 0
+    var openCommentCount = 0
     var commenters: [String] = []
     var commentsSince: Date?
     /// Comments and reviews with something to say, newer than the user's last change or reply.
@@ -29,8 +29,8 @@ nonisolated struct Feedback: Hashable, Sendable {
         let lastWords = (activity.recentThreads?.items ?? [])
             .filter { $0.isResolved == false }
             .compactMap { $0.latest?.items.last }
-            .filter { Person.isSomeoneElse($0.author, me) }
-        openComments = lastWords.count
+            .filter { Person.isSomeoneElse($0.author, than: me) }
+        openCommentCount = lastWords.count
         commentsSince = lastWords.compactMap(\.time).min()
         for login in lastWords.compactMap(\.author?.login) where !commenters.contains(login) {
             commenters.append(login)
@@ -57,10 +57,10 @@ nonisolated struct Feedback: Hashable, Sendable {
 
         remarks = (comments + reviews)
             .compactMap { entry -> Remark? in
-                guard Person.isSomeoneElse(entry.author, me), let who = entry.author?.login,
+                guard Person.isSomeoneElse(entry.author, than: me), let author = entry.author?.login,
                       let time = entry.time, time > answered else { return nil }
-                var remark = Remark(who: who, at: time, text: entry.note, isApproval: entry.state == .approved)
-                if let verdict = verdictOf[who.lowercased()], let decidedAt = verdict.time {
+                var remark = Remark(author: author, date: time, text: entry.note, isApproval: entry.state == .approved)
+                if let verdict = verdictOf[author.lowercased()], let decidedAt = verdict.time {
                     // Whatever someone said before their own verdict, the verdict settles.
                     if time < decidedAt { return nil }
                     // A comment right after approving is the same as a note in the approval:
@@ -72,19 +72,19 @@ nonisolated struct Feedback: Hashable, Sendable {
                 }
                 return remark
             }
-            .sorted { $0.at < $1.at }
+            .sorted { $0.date < $1.date }
     }
 }
 
 nonisolated enum Person {
     /// Bots talk a lot and rarely wait for an answer.
-    static func isSomeoneElse(_ author: ActorRef?, _ me: String) -> Bool {
+    static func isSomeoneElse(_ author: ActorRef?, than me: String) -> Bool {
         guard let author, let login = author.login else { return false }
         return !author.isBot && !Login.isSame(login, as: me)
     }
 
     /// "bob", "bob and carol", "bob, carol and others".
-    static func list(_ names: [String]) -> String {
+    static func list(of names: [String]) -> String {
         switch names.count {
         case 0: "someone"
         case 1: names[0]

@@ -199,7 +199,7 @@ private struct NoteRow: View {
                 whole += AttributedString(text)
             case .reference(let shown, let repo, let number):
                 var run = AttributedString(shown)
-                if let url = model.link(repo: repo, number: number) {
+                if let url = model.link(to: number, in: repo) {
                     run.link = url
                     run.foregroundColor = note.isDone ? .secondary : .primary
                     run.underlineStyle = Text.LineStyle(pattern: .dot, color: .secondary)

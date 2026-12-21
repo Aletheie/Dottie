@@ -39,7 +39,7 @@ struct StartStats: View {
             value: items.count,
             alertNote: late > 0 ? "\(late) late" : nil
         ) {
-            model.selection = kind
+            model.selectedSection = kind
         }
         .frame(minWidth: 104)
         .help("Show \(kind.sidebarTitle)")

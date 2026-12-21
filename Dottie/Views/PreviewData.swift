@@ -7,7 +7,7 @@ enum PreviewData {
 
     static func model(
         warnings: [String] = [],
-        selection: SectionKind = .start,
+        selectedSection: SectionKind = .start,
         selectsFirstItem: Bool = false,
         showsNotes: Bool = false,
         pinsLeftover: Bool = false
@@ -22,7 +22,7 @@ enum PreviewData {
             notes: notes,
             now: now,
             warnings: warnings,
-            selection: selection
+            selectedSection: selectedSection
         )
         model.showsNotes = showsNotes
         if selectsFirstItem {
@@ -90,7 +90,7 @@ enum PreviewData {
             author: UserRef(login: author),
             reviewDecision: decision,
             mergeable: mergeable,
-            commits: Connection([CommitNode(commit: CommitRef(statusCheckRollup: checks.map { StatusRollup(state: $0) }))]),
+            commits: Connection([CommitNode(commit: Commit(statusCheckRollup: checks.map { StatusRollup(state: $0) }))]),
             reviewRequests: Connection(reviewers.map {
                 ReviewRequestNode(requestedReviewer: UserRef(login: $0))
             }),
@@ -171,7 +171,7 @@ enum PreviewData {
     static let followUps: FollowUpsData = {
         var reviewed = pr(415, "Send receipts from the new mail service", author: "ivo", updated: ago(hours: 7))
         reviewed.viewerLatestReview = ActivityNode(submittedAt: ago(days: 2), state: .changesRequested)
-        reviewed.commits = Connection([CommitNode(commit: CommitRef(committedDate: ago(hours: 7)))])
+        reviewed.commits = Connection([CommitNode(commit: Commit(committedDate: ago(hours: 7)))])
 
         var assigned = pr(390, "Upgrade the payments SDK", author: "noor", decision: .approved, updated: ago(days: 1))
         assigned.assignees = Connection([UserRef(login: me)])
@@ -194,7 +194,7 @@ enum PreviewData {
         // and a review comment nobody has answered.
         let noted = PullRequestNode(
             id: "PR398",
-            commits: Connection([CommitNode(commit: CommitRef(committedDate: ago(days: 1)))]),
+            commits: Connection([CommitNode(commit: Commit(committedDate: ago(days: 1)))]),
             verdicts: Connection([
                 ActivityNode(
                     author: ActorRef(typename: "User", login: "lena"),
@@ -206,7 +206,7 @@ enum PreviewData {
         )
         let commented = PullRequestNode(
             id: "PR403",
-            commits: Connection([CommitNode(commit: CommitRef(committedDate: ago(days: 1)))]),
+            commits: Connection([CommitNode(commit: Commit(committedDate: ago(days: 1)))]),
             recentThreads: Connection([
                 ThreadNode(
                     isResolved: false,
@@ -230,7 +230,7 @@ enum PreviewData {
         release.headRefName = "release/2.8.1"
         release.createdAt = ago(hours: 2)
         release.commits = Connection([
-            CommitNode(commit: CommitRef(author: CommitAuthor(user: UserRef(login: me)))),
+            CommitNode(commit: Commit(author: CommitAuthor(user: UserRef(login: me)))),
         ])
         return [release]
     }()
@@ -238,7 +238,7 @@ enum PreviewData {
     static let mentions = MentionsData(
         viewer: UserRef(login: me),
         prs: SearchResult([
-            MentionNode(
+            ConversationNode(
                 typename: "PullRequest",
                 id: "PR420",
                 number: 420,

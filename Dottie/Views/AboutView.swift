@@ -5,12 +5,12 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DottieMark(size: 84, palette: .field)
-                .shadow(color: Color.fieldBottom.opacity(0.35), radius: 14, y: 8)
+            DottieMark(size: 84, palette: .onBrandBackground)
+                .shadow(color: Color.brandBackgroundBottom.opacity(0.35), radius: 14, y: 8)
                 .frame(maxWidth: .infinity)
                 .frame(height: 150)
                 .background {
-                    BrandField()
+                    BrandBackground()
                         .ignoresSafeArea(edges: .top)
                 }
 
