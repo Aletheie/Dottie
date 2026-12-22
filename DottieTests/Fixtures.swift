@@ -387,18 +387,20 @@ enum Fixtures {
     // MARK: - Temporary storage
 
     static func withDefaults(_ body: (UserDefaults, _ suite: String) throws -> Void) throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        try body(defaults, suite)
+        try withTemporaryFile { file in
+            // A suite named by a path is stored there. Any other name leaves a file in ~/Library/Preferences.
+            let suite = file.path
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            try body(defaults, suite)
+        }
     }
 
-    /// The folder doesn't exist yet, because creating it is up to the app.
     static func withTemporaryFile(_ body: (URL) throws -> Void) throws {
+        // The folder doesn't exist yet, because creating it is up to whoever writes the file.
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "DottieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        try body(folder.appending(path: "file.json", directoryHint: .notDirectory))
+        try body(folder.appending(path: "file", directoryHint: .notDirectory))
     }
 }
 
