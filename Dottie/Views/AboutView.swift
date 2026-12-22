@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct AboutView: View {
@@ -43,8 +44,8 @@ struct AboutView: View {
     private static var version: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
-        let build = info?["CFBundleVersion"] as? String ?? ""
-        return build.isEmpty ? "Version \(version)" : "Version \(version) (\(build))"
+        guard let build = info?["CFBundleVersion"] as? String, !build.isEmpty else { return "Version \(version)" }
+        return "Version \(version) (\(build))"
     }
 }
 

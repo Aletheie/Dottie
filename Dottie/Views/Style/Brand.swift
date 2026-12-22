@@ -1,29 +1,19 @@
 import AppKit
 import SwiftUI
 
-// The mark is a dot with a smaller one beside it: what is yours, and the one to jump on next.
-// Its two colours, BrandInk and BrandSpot, live in the asset catalog; Xcode generates
-// Color.brandInk and Color.brandSpot from them.
-
 extension Color {
-    static let brandBackgroundTop = Color(red: 0.29, green: 0.25, blue: 0.72)
-    static let brandBackgroundGlow = Color(red: 0.42, green: 0.36, blue: 0.88)
+    fileprivate static let brandBackgroundTop = Color(red: 0.29, green: 0.25, blue: 0.72)
+    fileprivate static let brandBackgroundGlow = Color(red: 0.42, green: 0.36, blue: 0.88)
     static let brandBackgroundBottom = Color(red: 0.10, green: 0.09, blue: 0.30)
-    static let brandBackgroundSpot = Color(red: 0.725, green: 0.702, blue: 1)
+    fileprivate static let brandBackgroundSpot = Color(red: 0.725, green: 0.702, blue: 1)
 }
 
-// MARK: - The mark
-
-/// The two dots of the mark in a square. The proportions match the artwork in AppIcon.icon.
-nonisolated struct MarkGeometry {
-    /// The large dot, with a round bite where the small one sits.
+/// The proportions match the artwork in AppIcon.icon.
+private nonisolated struct MarkGeometry {
     let dot: Path
     let spot: Path
 
-    /// - Parameters:
-    ///   - inset: Room left around the mark, for a stroke.
-    ///   - gap: The space between the two dots, as a share of the large one's radius.
-    ///     Small renderings need a wider one to keep the dots apart.
+    /// Small renderings need a wider gap to keep the dots apart.
     init(side: CGFloat, inset: CGFloat, gap: CGFloat) {
         let radius = side / 2 - inset
         let center = CGPoint(x: side / 2, y: side / 2)
@@ -43,10 +33,10 @@ nonisolated struct MarkGeometry {
 
 struct DottieMark: View {
     struct Palette {
-        var dot: AnyShapeStyle
-        var spot: AnyShapeStyle
+        let dot: AnyShapeStyle
+        let spot: AnyShapeStyle
 
-        init(dot: some ShapeStyle, spot: some ShapeStyle) {
+        private init(dot: some ShapeStyle, spot: some ShapeStyle) {
             self.dot = AnyShapeStyle(dot)
             self.spot = AnyShapeStyle(spot)
         }
@@ -56,11 +46,9 @@ struct DottieMark: View {
         static let quiet = Palette(dot: .quaternary, spot: .tertiary)
     }
 
-    var size: CGFloat
+    let size: CGFloat
     var palette = Palette.brand
-    /// The large dot as a ring: nothing is waiting.
     var isHollow = false
-    /// The small dot circles the large one: Dottie is fetching.
     var isOrbiting = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -90,16 +78,13 @@ struct DottieMark: View {
     }
 }
 
-// MARK: - The name
-
 struct Wordmark: View {
     let size: CGFloat
 
     var body: some View {
         HStack(spacing: 0) {
             Text(verbatim: "Dott")
-            // A dotless i, with the brand's dot drawn where the font would put its own:
-            // the offset is measured from the top of the line.
+            // A dotless i, so that the brand's dot can sit where the font would draw its own.
             Text(verbatim: "\u{131}")
                 .overlay(alignment: .top) {
                     Circle()
@@ -114,8 +99,6 @@ struct Wordmark: View {
         .accessibilityLabel("Dottie")
     }
 }
-
-// MARK: - The background
 
 struct BrandBackground: View {
     var body: some View {
@@ -137,9 +120,6 @@ struct BrandBackground: View {
     }
 }
 
-// MARK: - The menu bar
-
-/// The mark as a template image, so the system colours it to suit the menu bar.
 enum MenuBarMark {
     static let filled = makeImage(isHollow: false)
     static let hollow = makeImage(isHollow: true)

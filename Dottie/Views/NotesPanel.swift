@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// The user's own notes as a list to tick off. A pasted list becomes one line per point.
 struct NotesPanel: View {
     @Environment(AppModel.self) private var model
 
@@ -121,7 +120,7 @@ private struct NoteRow: View {
             .accessibilityLabel(note.isDone ? "Mark as not done" : "Mark as done")
 
             if let draft {
-                TextField("Note", text: Binding { draft } set: { self.draft = $0 }, axis: .vertical)
+                TextField("Note", text: Binding(get: { draft }, set: { self.draft = $0 }), axis: .vertical)
                     .textFieldStyle(.plain)
                     .focused($isEditing)
                     .onSubmit(save)
@@ -203,7 +202,6 @@ private struct NoteRow: View {
     }
 }
 
-/// A ring to tick; ticked, it fills like the dot of something that is settled.
 private struct TickDot: View {
     let isDone: Bool
     let isHovered: Bool

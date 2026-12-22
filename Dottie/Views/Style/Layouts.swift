@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Lays its views out in a line and wraps to the next one when the line is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 4
@@ -53,9 +52,8 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Cards in columns of equal width, as many as fit. The cards of a row are as tall as its tallest.
 struct CardGrid: Layout {
-    static let minColumnWidth: CGFloat = 250
+    private static let minColumnWidth: CGFloat = 250
     static let spacing: CGFloat = 10
 
     static func columns(in width: CGFloat) -> Int {

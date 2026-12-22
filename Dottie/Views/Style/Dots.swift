@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Whose move it is: solid is the user's, half is other people's, a ring is parked,
-/// dashed is not yet or not sure.
 enum DotShape {
     case solid
     case half
@@ -10,7 +8,7 @@ enum DotShape {
 }
 
 struct DotMark: View {
-    var shape: DotShape
+    let shape: DotShape
     var isAlert = false
     var size: CGFloat = 11
 
@@ -51,17 +49,14 @@ struct DotMark: View {
     }
 }
 
-/// A number as on a flip-dot board: the digit's dots in the foreground style,
-/// the unlit rest of the board faintly behind them.
 struct DotNumber: View {
-    var value: Int
+    let value: Int
     var dot: CGFloat = 4
 
     var body: some View {
         let digits = DotDigits.digits(of: value)
         let gap = dot / 4
         let pitch = dot + gap
-        // Digits stand one empty column apart.
         let digitPitch = CGFloat(DotDigits.columns + 1) * pitch
 
         Canvas { context, _ in
@@ -97,7 +92,6 @@ struct DotNumber: View {
     }
 }
 
-/// How long something has waited, as the face of a die. `Age.pips` sets the thresholds.
 struct WaitDie: View {
     enum Tone {
         case ink
@@ -105,7 +99,7 @@ struct WaitDie: View {
         case alert
     }
 
-    var pips: Int
+    let pips: Int
     var tone = Tone.ink
     var size: CGFloat = 36
 
@@ -130,7 +124,9 @@ struct WaitDie: View {
     }
 
     private static func places(for pips: Int) -> [UnitPoint] {
-        let near = 0.27, middle = 0.5, far = 0.73
+        let near = 0.27
+        let middle = 0.5
+        let far = 0.73
         let corners = [
             UnitPoint(x: near, y: near), UnitPoint(x: far, y: near),
             UnitPoint(x: near, y: far), UnitPoint(x: far, y: far),
@@ -165,7 +161,6 @@ struct WaitDie: View {
     }
 }
 
-/// The dotted paper under the cards, drawn in the foreground style.
 struct DotGrid: View {
     private let spacing: CGFloat = 16
     private let dotSize: CGFloat = 1.5
@@ -173,14 +168,10 @@ struct DotGrid: View {
     var body: some View {
         Canvas { context, size in
             var dots = Path()
-            var y = spacing / 2
-            while y < size.height {
-                var x = spacing / 2
-                while x < size.width {
+            for y in stride(from: spacing / 2, to: size.height, by: spacing) {
+                for x in stride(from: spacing / 2, to: size.width, by: spacing) {
                     dots.addEllipse(in: CGRect(x: x - dotSize / 2, y: y - dotSize / 2, width: dotSize, height: dotSize))
-                    x += spacing
                 }
-                y += spacing
             }
             context.fill(dots, with: .foreground)
         }

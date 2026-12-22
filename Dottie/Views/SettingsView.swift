@@ -33,11 +33,11 @@ private struct GeneralSettings: View {
             Section {
                 Toggle("Notify about new review requests and mentions", isOn: $model.notificationsEnabled)
                 if model.notificationsEnabled && model.notificationsDenied {
-                    SettingsNote("Notifications for Dottie are turned off in System Settings.")
+                    SettingsNote(text: "Notifications for Dottie are turned off in System Settings.")
                 }
                 LaunchAtLoginToggle()
                 if let warning = model.loginItemWarning {
-                    SettingsNote(warning)
+                    SettingsNote(text: warning)
                 }
             }
         }
@@ -67,13 +67,24 @@ private struct ListSettings: View {
                     .autocorrectionDisabled()
                     .onSubmit { model.setPriorityBranchPrefix(branchText) }
             } footer: {
-                SettingsNote("The start of the branch name; whatever follows, like a version, is ignored. Pull requests into such a branch come first, and an open release with your changes in it is listed under Your reviews. Leave it empty to turn this off.")
+                SettingsNote(
+                    text: """
+                        The start of the branch name; whatever follows, like a version, is ignored. \
+                        Pull requests into such a branch come first, and an open release with your changes in it \
+                        is listed under Your reviews. Leave it empty to turn this off.
+                        """
+                )
             }
 
             Section {
                 Toggle("Show what might be waiting on you", isOn: $model.showsMaybe)
             } footer: {
-                SettingsNote("The Maybe list: approvals that come with a note, replies after your comments, new commits after your review. Dottie guesses these, so they never count as waiting.")
+                SettingsNote(
+                    text: """
+                        The Maybe list: approvals that come with a note, replies after your comments, \
+                        new commits after your review. Dottie guesses these, so they never count as waiting.
+                        """
+                )
             }
 
             Section {
@@ -86,7 +97,12 @@ private struct ListSettings: View {
                 .autocorrectionDisabled()
                 .onSubmit { model.setNotesRepository(notesRepositoryText) }
             } footer: {
-                SettingsNote("Where a bare number like #123 in a note leads. Leave it empty and Dottie uses the repository most of your board is about.")
+                SettingsNote(
+                    text: """
+                        Where a bare number like #123 in a note leads. \
+                        Leave it empty and Dottie uses the repository most of your board is about.
+                        """
+                )
             }
 
             Section {
@@ -98,12 +114,14 @@ private struct ListSettings: View {
 
                 if limitsOwners {
                     if let warning = model.ownersWarning {
-                        SettingsNote(warning)
+                        SettingsNote(text: warning)
                     } else if model.owners.isEmpty {
-                        SettingsNote(model.hasLoadedOwners ? "No organizations to choose from." : "Loading from GitHub")
+                        SettingsNote(
+                            text: model.hasLoadedOwners ? "No organizations to choose from." : "Loading from GitHub"
+                        )
                     }
                     ForEach(model.owners) { owner in
-                        Toggle(isOn: selected(owner)) {
+                        Toggle(isOn: selection(of: owner)) {
                             Text(owner.login)
                             if let detail = detail(for: owner) {
                                 Text(detail)
@@ -114,7 +132,7 @@ private struct ListSettings: View {
                 }
             } footer: {
                 if limitsOwners && model.scope.isAll && !model.owners.isEmpty {
-                    SettingsNote("Nothing is selected yet, so Dottie still shows everything.")
+                    SettingsNote(text: "Nothing is selected yet, so Dottie still shows everything.")
                 }
             }
         }
@@ -125,8 +143,7 @@ private struct ListSettings: View {
             branchText = model.priorityBranchPrefix
             notesRepositoryText = model.notesRepository
         }
-        // A text field has no single moment of being done: the branch is also saved
-        // when the field loses focus and when the pane closes.
+        // A text field has no single moment of being done, so each also saves when it loses focus or the pane closes.
         .onChange(of: isBranchFocused) {
             if !isBranchFocused { model.setPriorityBranchPrefix(branchText) }
         }
@@ -151,7 +168,7 @@ private struct ListSettings: View {
         return name
     }
 
-    private func selected(_ owner: RepositoryOwner) -> Binding<Bool> {
+    private func selection(of owner: RepositoryOwner) -> Binding<Bool> {
         Binding {
             model.isSelected(owner)
         } set: { isOn in
@@ -173,11 +190,7 @@ struct LaunchAtLoginToggle: View {
 }
 
 private struct SettingsNote: View {
-    private let text: String
-
-    init(_ text: String) {
-        self.text = text
-    }
+    let text: String
 
     var body: some View {
         Text(text)

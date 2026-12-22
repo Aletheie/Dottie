@@ -66,9 +66,9 @@ enum PreviewData {
         _ title: String,
         repo: String = "acme/storefront",
         author: String = me,
-        decision: ReviewState? = .reviewRequired,
+        decision: ReviewState = .reviewRequired,
         approvals: Int? = nil,
-        checks: String? = "SUCCESS",
+        checks: String = "SUCCESS",
         mergeable: String = "MERGEABLE",
         draft: Bool = false,
         reviewers: [String] = [],
@@ -90,7 +90,7 @@ enum PreviewData {
             author: UserRef(login: author),
             reviewDecision: decision,
             mergeable: mergeable,
-            commits: Connection([CommitNode(commit: Commit(statusCheckRollup: checks.map { StatusRollup(state: $0) }))]),
+            commits: Connection([CommitNode(commit: Commit(statusCheckRollup: StatusRollup(state: checks)))]),
             reviewRequests: Connection(reviewers.map {
                 ReviewRequestNode(requestedReviewer: UserRef(login: $0))
             }),
@@ -109,7 +109,6 @@ enum PreviewData {
     private static func issue(
         _ number: Int,
         _ title: String,
-        repo: String = "acme/storefront",
         author: String = me,
         labels: [String] = [],
         pull: Int? = nil,
@@ -119,10 +118,10 @@ enum PreviewData {
             id: "I\(number)",
             number: number,
             title: title,
-            url: "https://github.com/\(repo)/issues/\(number)",
+            url: "https://github.com/acme/storefront/issues/\(number)",
             createdAt: updated.addingTimeInterval(-5 * Age.day),
             updatedAt: updated,
-            repository: RepositoryRef(nameWithOwner: repo),
+            repository: RepositoryRef(nameWithOwner: "acme/storefront"),
             author: UserRef(login: author),
             assignees: Connection([UserRef(login: me)]),
             labels: Connection(labels.map { LabelRef(name: $0) }),
@@ -143,10 +142,12 @@ enum PreviewData {
             pr(430, "Bump the linter and fix what it finds", author: "lena", updated: ago(hours: 20), askedMe: nil),
         ]),
         mine: SearchResult([
-            pr(398, "Show prices with the visitor's currency", decision: .approved, approvals: 2, updated: ago(hours: 1)),
+            pr(398, "Show prices with the visitor's currency", decision: .approved, approvals: 2,
+               updated: ago(hours: 1)),
             pr(399, "Show taxes next to the converted price", decision: .approved, base: "feat/currency",
                stackedOn: 398, updated: ago(hours: 1)),
-            pr(401, "feat(orders): paginate the order history", decision: .changesRequested, unresolved: 2, updated: ago(hours: 9)),
+            pr(401, "feat(orders): paginate the order history", decision: .changesRequested, unresolved: 2,
+               updated: ago(hours: 9)),
             pr(377, "chore: move checkout to the new payments client", decision: .approved, mergeable: "CONFLICTING",
                updated: ago(days: 2)),
             pr(403, "Remember the last used filters", decision: .approved, unresolved: 1, updated: ago(hours: 3)),
@@ -190,8 +191,7 @@ enum PreviewData {
                 ActivityNode(author: ActorRef(typename: "User", login: "lena"), createdAt: ago(hours: 26)),
             ])
         )
-        // What reviewers left on my own pull requests: an approval that asks for something,
-        // and a review comment nobody has answered.
+
         let noted = PullRequestNode(
             id: "PR398",
             commits: Connection([CommitNode(commit: Commit(committedDate: ago(days: 1)))]),
@@ -224,7 +224,6 @@ enum PreviewData {
         )
     }()
 
-    /// An open release that carries a commit of mine, which makes it a review nobody asked for by name.
     static let releases: [PullRequestNode] = {
         var release = pr(440, "Release 2.8.1", author: "release-bot", base: "production", updated: ago(hours: 1))
         release.headRefName = "release/2.8.1"
@@ -250,7 +249,10 @@ enum PreviewData {
                 comments: Connection([
                     CommentNode(
                         author: UserRef(login: "ivo"),
-                        body: "@sam do you remember whether the mobile app still calls this? I'd rather not find out in production.",
+                        body: """
+                            @sam do you remember whether the mobile app still calls this? \
+                            I'd rather not find out in production.
+                            """,
                         createdAt: ago(hours: 30),
                         url: "https://github.com/acme/storefront/pull/420#issuecomment-1"
                     ),

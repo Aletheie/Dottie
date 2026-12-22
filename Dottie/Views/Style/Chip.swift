@@ -7,7 +7,7 @@ struct Chip: View {
         case ink
     }
 
-    var text: String
+    let text: String
     var tone = Tone.plain
 
     var body: some View {

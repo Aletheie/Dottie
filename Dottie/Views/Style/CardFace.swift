@@ -8,9 +8,11 @@ enum CornerRadius {
 extension View {
     func cardFace(radius: CGFloat = CornerRadius.card, isSelected: Bool = false, isHovered: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let edge = isSelected
-            ? AnyShapeStyle(Color.accentColor)
-            : AnyShapeStyle(Color.primary.opacity(isHovered ? 0.17 : 0.07))
+        let edge = if isSelected {
+            AnyShapeStyle(Color.accentColor)
+        } else {
+            AnyShapeStyle(Color.primary.opacity(isHovered ? 0.17 : 0.07))
+        }
 
         return background {
             shape
