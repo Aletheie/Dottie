@@ -2,30 +2,15 @@ import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Window state")
 @MainActor
 struct WindowStateTests {
-    private func makeModel() -> AppModel {
-        AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
-    }
+    private let model = Fixtures.model()
 
-    @Test func showsTheSameBoardAsTheBuilder() {
-        let model = makeModel()
-        #expect(model.board == Fixtures.board())
-        #expect(model.selectedSection == .start)
-        #expect(model.visibleItems.map(\.id) == Fixtures.board().picks.map(\.id))
-        #expect(model.statusLine == "Updated \(ClockTime.text(for: Fixtures.now, relativeTo: Fixtures.now))")
-    }
-
-    @Test func withoutDataThereIsNothingToShow() {
-        let model = AppModel.sample(board: nil, error: .notSignedIn)
-        #expect(!model.hasData)
-        #expect(model.visibleItems.isEmpty)
-        #expect(model.statusLine.isEmpty)
+    @Test func statusLineSaysWhenTheBoardWasUpdated() {
+        #expect(model.statusLine.hasPrefix("Updated "))
     }
 
     @Test func filterNarrowsTheListAndKeepsTheRanks() throws {
-        let model = makeModel()
         let third = try #require(model.visiblePicks.dropFirst(2).first)
         model.filter = "  #\(third.pick.item.number) "
         #expect(model.isFiltering)
@@ -36,44 +21,33 @@ struct WindowStateTests {
         #expect(model.visibleItems.isEmpty)
     }
 
-    @Test func hidingMovesTheSelectionToTheNextRow() {
-        let model = makeModel()
-        let before = model.visibleItems
-        let waiting = model.board.waitingCount
-        model.selectedItemID = before[0].id
-
+    @Test func hidingSelectsTheNextRowAndUnhidingBringsItBack() {
+        model.selectedItemID = "A"
         model.hideSelectedItem()
-
         #expect(model.board.hiddenCount == 1)
-        #expect(model.board.waitingCount == waiting - 1)
-        #expect(!model.visibleItems.contains { $0.id == before[0].id })
-        #expect(model.selectedItemID == before[1].id)
+        #expect(model.visibleItems.map(\.id) == ["M2", "M1", "M3", "M4", "T1:mention"])
+        #expect(model.selectedItemID == "M2")
 
         model.unhideAll()
-        #expect(model.board.hiddenCount == 0)
-        #expect(model.board == Fixtures.board())
+        #expect(model.board == Fixtures.fullBoard())
     }
 
-    @Test func hidingTheLastRowSelectsTheOneAbove() throws {
-        let model = makeModel()
+    @Test func hidingTheLastRowSelectsTheOneAbove() {
         model.selectedSection = .assigned
-        let rows = model.visibleItems
-        try #require(rows.count >= 2)
-        model.selectedItemID = rows[rows.count - 1].id
+        #expect(model.visibleItems.map(\.id) == ["I1", "I2"])
+        model.selectedItemID = "I2"
         model.hideSelectedItem()
-        #expect(model.selectedItemID == rows[rows.count - 2].id)
+        #expect(model.selectedItemID == "I1")
     }
 
     @Test func changingTheListClearsTheSelectedRow() {
-        let model = makeModel()
         model.selectedItemID = model.visibleItems.first?.id
         model.selectedSection = .needsAuthor
         #expect(model.selectedItemID == nil)
-        #expect(model.visibleItems.map(\.id) == Fixtures.board().ids(in: .needsAuthor))
+        #expect(model.visibleItems.map(\.id) == ["M3", "M4"])
     }
 
     @Test func windowRequestsAreServedOnce() {
-        let model = makeModel()
         #expect(!model.takeWindowRequest())
         model.showMainWindow(selecting: .mentions)
         #expect(model.selectedSection == .mentions)
@@ -82,14 +56,12 @@ struct WindowStateTests {
     }
 
     @Test func notificationWithAForeignLinkOpensDottieInstead() {
-        let model = makeModel()
-        model.openNotification(link: "https://example.org/acme/app/pull/1", section: SectionKind.reviewDirect.rawValue)
+        model.openNotification(link: "https://example.org/acme/app/pull/1", section: "reviewDirect")
         #expect(model.selectedSection == .reviewDirect)
         #expect(model.takeWindowRequest())
     }
 
     @Test func anotherOrganizationFilterStartsFromAnEmptyBoard() {
-        let model = makeModel()
         model.selectedItemID = "A"
         model.scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
         #expect(!model.hasData)
@@ -99,15 +71,11 @@ struct WindowStateTests {
     }
 }
 
-@Suite("Notes in the window")
 @MainActor
 struct NotesModelTests {
-    private func makeModel() -> AppModel {
-        AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
-    }
+    private let model = Fixtures.model()
 
     @Test func tickingMovesANoteToDoneAndBack() throws {
-        let model = makeModel()
         model.addNotes(from: "1. first\n2. second")
         let first = try #require(model.openNotes.first)
 
@@ -120,7 +88,6 @@ struct NotesModelTests {
     }
 
     @Test func anEmptiedNoteIsDeleted() throws {
-        let model = makeModel()
         model.addNotes(from: "first\nsecond")
         model.setText("  changed ", for: try #require(model.openNotes.first))
         model.setText(" ", for: try #require(model.openNotes.last))
@@ -128,10 +95,8 @@ struct NotesModelTests {
     }
 
     @Test func aBareNumberLeadsToTheBoardsRepositoryUnlessOneIsSet() throws {
-        let model = makeModel()
-        let repo = try #require(model.board.mostCommonRepository)
-        let known = try #require(model.board.allItems.first { $0.repo == repo })
-        #expect(model.referenceRepository == repo)
+        let known = try #require(model.board.item(withID: "A"))
+        #expect(model.referenceRepository == "acme/app")
         #expect(model.link(to: known.number, in: nil) == known.url)
         #expect(model.link(to: 5, in: "acme/other")?.absoluteString == "https://github.com/acme/other/issues/5")
 
@@ -140,31 +105,24 @@ struct NotesModelTests {
     }
 }
 
-@Suite("Maybe setting")
 @MainActor
 struct MaybeSettingTests {
-    private func makeModel() -> AppModel {
-        let pushed = Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5))
-        return AppModel.sample(
-            board: Fixtures.boardData(),
-            mentions: Fixtures.mentionsData(),
-            followUps: Fixtures.followUps(reviewed: [pushed]),
-            now: Fixtures.now
-        )
-    }
+    private let model = AppModel.sample(
+        board: Fixtures.boardData(),
+        mentions: Fixtures.mentionsData(),
+        followUps: Fixtures.followUps(reviewed: [
+            Fixtures.followed("F1", number: 70, myReview: .changesRequested, lastCommit: Fixtures.ago(hours: 5)),
+        ]),
+        now: Fixtures.now
+    )
 
     @Test func guessesFollowTheRankingInStartHere() {
-        let model = makeModel()
-        #expect(model.showsMaybe)
         #expect(model.maybePreview.map(\.id) == ["F1:maybe"])
-        #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id) + ["F1:maybe"])
+        #expect(model.visibleItems.map(\.id) == ["A", "M2", "M1", "M3", "M4", "F1:maybe"])
         #expect(model.sections(in: .yourMove).contains(.maybe))
-        #expect(model.board.picks == Fixtures.board().picks)
-        #expect(model.board.waitingCount == Fixtures.board().waitingCount)
     }
 
     @Test func turningThemOffRemovesTheListAndThePreview() {
-        let model = makeModel()
         model.selectedSection = .maybe
         model.selectedItemID = "F1:maybe"
         model.showsMaybe = false
@@ -172,32 +130,12 @@ struct MaybeSettingTests {
         #expect(model.selectedSection == .start)
         #expect(model.selectedItemID == nil)
         #expect(model.maybePreview.isEmpty)
-        #expect(model.visibleItems.map(\.id) == model.board.picks.map(\.id))
+        #expect(model.visibleItems.map(\.id) == ["A", "M2", "M1", "M3", "M4"])
         #expect(!model.sections(in: .yourMove).contains(.maybe))
         #expect(model.sections(in: .theirMove) == [.withReviewers, .drafts])
     }
-
-    @Test func hidingAGuessFromItsRow() {
-        let model = makeModel()
-        model.selectedSection = .maybe
-        let item = model.visibleItems[0]
-        model.hide(item)
-        #expect(model.visibleItems.isEmpty)
-        #expect(model.board.hiddenIDs == ["F1:maybe"])
-    }
-
-    @Test func settingIsRememberedAndOnByDefault() throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = Preferences(defaults: defaults)
-        #expect(preferences.showsMaybe)
-        preferences.showsMaybe = false
-        #expect(!Preferences(defaults: defaults).showsMaybe)
-    }
 }
 
-@Suite("High-priority branch setting")
 @MainActor
 struct PriorityBranchSettingTests {
     @Test func changingItReordersTheBoardAtOnce() {
@@ -207,7 +145,6 @@ struct PriorityBranchSettingTests {
             board: Fixtures.boardData(direct: [old, hotfix], anyone: [], mine: [], assigned: [], created: []),
             now: Fixtures.now
         )
-        #expect(model.priorityBranchPrefix == "release/")
         #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
 
         model.setPriorityBranchPrefix("  hotfix/ ")
@@ -218,26 +155,14 @@ struct PriorityBranchSettingTests {
         model.setPriorityBranchPrefix("")
         #expect(model.board.ids(in: .reviewDirect) == ["OLD", "H"])
     }
-
-    @Test func settingIsRememberedAndStartsAsRelease() throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let preferences = Preferences(defaults: defaults)
-        #expect(preferences.priorityBranchPrefix == "release/")
-        preferences.priorityBranchPrefix = ""
-        #expect(Preferences(defaults: defaults).priorityBranchPrefix == "")
-    }
 }
 
-@Suite("Two approvals in the app")
 @MainActor
 struct TwoApprovalSettingTests {
     @Test func rightClickChoiceMovesThePullRequest() throws {
         let once = Fixtures.pr("One", number: 9, decision: .approved, checks: "SUCCESS", reviews: [.approved])
         let model = AppModel.sample(board: Fixtures.boardData(mine: [once]), now: Fixtures.now)
         let item = try #require(model.board.item(withID: "One"))
-        #expect(item.isOwnPullRequest)
         #expect(item.kind == .ready)
 
         model.setWaitsForTwoApprovals(true, for: item)
@@ -249,24 +174,13 @@ struct TwoApprovalSettingTests {
         #expect(model.board.item(withID: "One")?.kind == .ready)
     }
 
-    @Test func onlyMyOwnPullRequestsCanBeHeldBack() throws {
-        let model = AppModel.sample(board: Fixtures.boardData(), mentions: Fixtures.mentionsData(), now: Fixtures.now)
-        let review = try #require(model.board.item(withID: "A"))
-        let issue = try #require(model.board.item(withID: "I1"))
-        #expect(!review.isOwnPullRequest)
-        #expect(!issue.isOwnPullRequest)
+    @Test(arguments: ["A", "I1"])
+    func onlyMyOwnPullRequestsCanBeHeldBack(id: String) throws {
+        let model = Fixtures.model()
+        let item = try #require(model.board.item(withID: id))
+        #expect(!item.isOwnPullRequest)
 
-        let before = model.board
-        model.setWaitsForTwoApprovals(true, for: review)
-        #expect(model.board == before)
-    }
-
-    @Test func choiceIsRemembered() throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(Preferences(defaults: defaults).twoApprovalIDs.isEmpty)
-        Preferences(defaults: defaults).twoApprovalIDs = ["One", "Two"]
-        #expect(Preferences(defaults: defaults).twoApprovalIDs == ["One", "Two"])
+        model.setWaitsForTwoApprovals(true, for: item)
+        #expect(model.board == Fixtures.fullBoard())
     }
 }

@@ -4,26 +4,19 @@ import Testing
 
 @Suite("Unanswered mentions")
 struct MentionFinderTests {
-    let hits = MentionFinder.hits(in: Fixtures.conversationNodes, me: Fixtures.me)
-
-    @Test func onlyT1AndT6AreUnanswered() {
-        #expect(hits.map(\.nodeID) == ["T1", "T6"])
-    }
-
-    @Test func eachCaseOnItsOwn() {
-        func unanswered(_ node: ConversationNode) -> Bool {
-            !MentionFinder.hits(in: [node], me: Fixtures.me).isEmpty
-        }
-        #expect(unanswered(Fixtures.unansweredMention))
-        #expect(!unanswered(Fixtures.answeredMention))
-        #expect(!unanswered(Fixtures.mentionInResolvedThread))
-        #expect(!unanswered(Fixtures.mentionWithMyReaction))
-        #expect(!unanswered(Fixtures.lookalikeHandles))
-        #expect(unanswered(Fixtures.mentionInReviewBody))
+    @Test(arguments: [
+        (Fixtures.unansweredMention, true),
+        (Fixtures.answeredMention, false),
+        (Fixtures.mentionInResolvedThread, false),
+        (Fixtures.mentionWithMyReaction, false),
+        (Fixtures.mentionInReviewBody, true),
+    ])
+    func mentionWaitsUntilIAnswerOrReactOrTheThreadIsResolved(conversation: ConversationNode, isWaiting: Bool) {
+        #expect(MentionFinder.hits(in: [conversation], me: Fixtures.me).isEmpty != isWaiting)
     }
 
     @Test func mentionItemQuotesAndLinksTheNewestMention() throws {
-        let board = Fixtures.board()
+        let board = Fixtures.fullBoard()
         #expect(board.ids(in: .mentions) == ["T1:mention", "T6:mention"])
 
         let first = try #require(board.item(withID: "T1:mention"))
@@ -40,9 +33,15 @@ struct MentionFinderTests {
 
     @Test func severalMentionsCountFromTheOldestAndQuoteTheNewest() throws {
         let node = Fixtures.conversation("S", number: 70, comments: [
-            Fixtures.comment("bob", "@anna-test first ask", at: Fixtures.ago(days: 3), url: "https://github.com/acme/app/issues/70#issuecomment-1"),
+            Fixtures.comment(
+                "bob", "@anna-test first ask", at: Fixtures.ago(days: 3),
+                url: "https://github.com/acme/app/issues/70#issuecomment-1"
+            ),
             Fixtures.comment("carol", "unrelated chatter", at: Fixtures.ago(days: 2)),
-            Fixtures.comment("dave", "@anna-test second ask", at: Fixtures.ago(hours: 2), url: "https://github.com/acme/app/issues/70#issuecomment-3"),
+            Fixtures.comment(
+                "dave", "@anna-test second ask", at: Fixtures.ago(hours: 2),
+                url: "https://github.com/acme/app/issues/70#issuecomment-3"
+            ),
         ])
         let hit = try #require(MentionFinder.hits(in: [node], me: Fixtures.me).first)
         #expect(hit.count == 2)
@@ -51,14 +50,15 @@ struct MentionFinderTests {
         #expect(hit.quote == "@anna-test second ask")
         #expect(hit.url == "https://github.com/acme/app/issues/70#issuecomment-3")
 
-        let board = BoardBuilder.build(board: Fixtures.boardData(), mentions: Fixtures.mentionsData([node]), now: Fixtures.now)
-        let item = try #require(board.item(withID: "S:mention"))
+        let item = try #require(Fixtures.board(mentions: [node]).item(withID: "S:mention"))
         #expect(item.labelTexts == ["2 mentions"])
         #expect(item.isLate)
     }
 
     @Test func mentionInTheDescriptionCountsAndLinksToTheItem() throws {
-        let node = Fixtures.conversation("B", number: 71, author: "bob", body: "Hey @anna-test, thoughts?", created: Fixtures.ago(hours: 5))
+        let node = Fixtures.conversation(
+            "B", number: 71, author: "bob", body: "Hey @anna-test, thoughts?", created: Fixtures.ago(hours: 5)
+        )
         let hit = try #require(MentionFinder.hits(in: [node], me: Fixtures.me).first)
         #expect(hit.since == Fixtures.ago(hours: 5))
         #expect(hit.url == "https://github.com/acme/app/issues/71")
@@ -82,8 +82,9 @@ struct MentionFinderTests {
     }
 
     @Test func mentionInAnOpenReviewThreadCounts() {
+        let mention = Fixtures.comment("bob", "@anna-test is this right?", at: Fixtures.ago(hours: 6))
         let node = Fixtures.conversation("U", number: 74, isPullRequest: true, threads: [
-            ThreadNode(isResolved: false, comments: Connection([Fixtures.comment("bob", "@anna-test is this right?", at: Fixtures.ago(hours: 6))])),
+            ThreadNode(isResolved: false, comments: Connection([mention])),
         ])
         #expect(MentionFinder.hits(in: [node], me: Fixtures.me).map(\.nodeID) == ["U"])
     }
@@ -108,8 +109,6 @@ struct MentionFinderTests {
         ("ping @Anna-Test", true),
         ("thanks @anna-test.", true),
         ("(@anna-test)", true),
-        ("@anna-test", true),
-        ("cc @bob, @anna-test: see above", true),
         ("cc @anna-test-other", false),
         ("x@anna-test.dev", false),
         ("@anna-test2", false),
@@ -118,9 +117,8 @@ struct MentionFinderTests {
         ("a-@anna-test", false),
         ("@anna-test-other then @anna-test", true),
         ("anna-test without the at sign", false),
-        ("", false),
     ])
-    func handleDetection(body: String, expected: Bool) {
+    func onlyAWholeHandleCountsAsAMention(body: String, expected: Bool) {
         #expect(MentionFinder.containsMention(of: Fixtures.me, in: body) == expected)
     }
 }

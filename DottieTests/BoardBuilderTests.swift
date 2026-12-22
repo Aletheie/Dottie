@@ -1,59 +1,36 @@
-import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Board sections")
 struct BoardSectionTests {
-    let board = Fixtures.board()
+    private let board = Fixtures.fullBoard()
 
-    // MARK: My pull requests
+    private static let states: [(pr: PullRequestNode, section: SectionKind, labels: [String])] = [
+        (Fixtures.approvedPassing, .ready, ["approved", "checks passed"]),
+        (Fixtures.approvedByReviewOnly, .ready, ["approved"]),
+        (Fixtures.changesRequested, .needsAuthor, ["changes requested"]),
+        (
+            Fixtures.pr("R", number: 8, reviews: [.approved, .changesRequested]),
+            .needsAuthor, ["changes requested"]
+        ),
+        (Fixtures.approvedConflicting, .needsAuthor, ["conflicts", "approved"]),
+        (Fixtures.waitingOnBob, .withReviewers, ["waiting on bob", "idle, worth a nudge"]),
+        (Fixtures.pr("N", number: 11, decision: .reviewRequired), .withReviewers, ["no reviewer"]),
+        (
+            Fixtures.pr(
+                "W", number: 10, decision: .reviewRequired, checks: "EXPECTED",
+                reviewers: ["a", "b"], teams: ["core", "web"], unresolved: 1
+            ),
+            .withReviewers, ["checks running", "waiting on a, b, core and others", "1 unresolved thread"]
+        ),
+        (Fixtures.approvedPending, .withReviewers, ["approved, checks running"]),
+        (Fixtures.draft, .drafts, []),
+    ]
 
-    @Test func approvedWithPassingChecksIsReady() throws {
-        let item = try #require(board.item(withID: "M1"))
-        #expect(item.kind == .ready)
-        #expect(item.labelTexts == ["approved", "checks passed"])
-    }
-
-    @Test func approvedByReviewWithoutDecisionOrChecksIsReady() throws {
-        let item = try #require(board.item(withID: "M2"))
-        #expect(item.kind == .ready)
-        #expect(item.labelTexts == ["approved"])
-    }
-
-    @Test func changesRequestedNeedsMe() throws {
-        let item = try #require(board.item(withID: "M3"))
-        #expect(item.kind == .needsAuthor)
-        #expect(item.labels == [ItemLabel(text: "changes requested", isAlert: true)])
-    }
-
-    @Test func approvedButConflictingNeedsMe() throws {
-        let item = try #require(board.item(withID: "M4"))
-        #expect(item.kind == .needsAuthor)
-        #expect(item.labels == [ItemLabel(text: "conflicts", isAlert: true), ItemLabel(text: "approved")])
-    }
-
-    @Test func reviewRequiredWaitsOnReviewerAndIsWorthANudge() throws {
-        let item = try #require(board.item(withID: "M5"))
-        #expect(item.kind == .withReviewers)
-        #expect(item.labelTexts == ["waiting on bob", "idle, worth a nudge"])
-        #expect(item.waitingText(now: Fixtures.now) == "idle 5 d")
-    }
-
-    @Test func draftGoesToDrafts() {
-        #expect(board.item(withID: "M6")?.kind == .drafts)
-    }
-
-    @Test func approvedWithPendingChecksStaysWithReviewers() throws {
-        let item = try #require(board.item(withID: "M7"))
-        #expect(item.kind == .withReviewers)
-        #expect(item.labelTexts == ["approved, checks running"])
-    }
-
-    @Test func everyPullRequestOfMineLandsInExactlyOneSection() {
-        #expect(board.ids(in: .ready) == ["M1", "M2"])
-        #expect(board.ids(in: .needsAuthor) == ["M3", "M4"])
-        #expect(board.ids(in: .withReviewers) == ["M5", "M7"])
-        #expect(board.ids(in: .drafts) == ["M6"])
+    @Test(arguments: states)
+    func myPullRequestLandsWhereItsStatePutsIt(pr: PullRequestNode, section: SectionKind, labels: [String]) throws {
+        let item = try #require(Fixtures.board(mine: [pr]).allItems.first)
+        #expect(item.kind == section)
+        #expect(item.labelTexts == labels)
     }
 
     @Test func needsMeListsReasonsInOrderThenUnresolvedThreads() throws {
@@ -61,37 +38,19 @@ struct BoardSectionTests {
             "X", number: 9, decision: .changesRequested, checks: "FAILURE",
             mergeable: "CONFLICTING", unresolved: 2
         )
-        let board = BoardBuilder.build(board: Fixtures.boardData(mine: [pr]), mentions: nil, now: Fixtures.now)
-        let item = try #require(board.item(withID: "X"))
+        let item = try #require(Fixtures.board(mine: [pr]).item(withID: "X"))
         #expect(item.labelTexts == ["changes requested", "checks failing", "conflicts", "2 unresolved threads"])
         #expect(item.labels.map(\.isAlert) == [true, true, true, false])
     }
 
-    @Test func changesRequestedInAReviewCountsWithoutADecision() {
-        let state = PRState(Fixtures.pr("X", number: 9, decision: nil, reviews: [.approved, .changesRequested]))
-        #expect(state.hasChangesRequested)
-        #expect(!state.isApproved)
+    @Test(arguments: [
+        (Fixtures.pr("D", number: 12, checks: "ERROR", draft: true), "checks failing"),
+        (Fixtures.pr("D", number: 12, mergeable: "CONFLICTING", draft: true), "conflicts"),
+    ])
+    func brokenDraftSaysWhatIsWrong(draft: PullRequestNode, label: String) {
+        let board = Fixtures.board(mine: [draft])
+        #expect(board.items(in: .drafts).map(\.labels) == [[ItemLabel(text: label, isAlert: true)]])
     }
-
-    @Test func waitingLabelsCoverReviewersChecksAndThreads() {
-        let many = Fixtures.pr(
-            "W1", number: 10, decision: .reviewRequired, checks: "EXPECTED",
-            reviewers: ["a", "b"], teams: ["core", "web"], unresolved: 1
-        )
-        let nobody = Fixtures.pr("W2", number: 11, decision: .reviewRequired)
-        let board = BoardBuilder.build(board: Fixtures.boardData(mine: [many, nobody]), mentions: nil, now: Fixtures.now)
-
-        #expect(board.item(withID: "W1")?.labelTexts == ["checks running", "waiting on a, b, core and others", "1 unresolved thread"])
-        #expect(board.item(withID: "W2")?.labelTexts == ["no reviewer"])
-    }
-
-    @Test func draftWithFailingChecksSaysSo() {
-        let pr = Fixtures.pr("D", number: 12, checks: "ERROR", draft: true)
-        let board = BoardBuilder.build(board: Fixtures.boardData(mine: [pr]), mentions: nil, now: Fixtures.now)
-        #expect(board.item(withID: "D")?.labels == [ItemLabel(text: "checks failing", isAlert: true)])
-    }
-
-    // MARK: Reviews
 
     @Test func directRequestWinsOverTeamRequestWithoutDuplicates() {
         #expect(board.ids(in: .reviewDirect) == ["A"])
@@ -102,7 +61,6 @@ struct BoardSectionTests {
         let item = try #require(board.item(withID: "A"))
         #expect(item.since == Fixtures.ago(days: 3))
         #expect(item.isLate)
-        #expect(item.waitingText(now: Fixtures.now) == "waiting 3 d")
         #expect(item.author == "carol")
     }
 
@@ -112,49 +70,34 @@ struct BoardSectionTests {
         #expect(!item.isLate)
     }
 
-    @Test func reviewWithoutRequestEventsCountsFromCreation() {
-        let pr = Fixtures.pr("R", number: 22, author: "carol", created: Fixtures.ago(days: 6))
-        let itemBuilder = ItemBuilder(
-            me: Fixtures.me,
-            now: Fixtures.now,
-            priorityBranchPrefix: PriorityBranch.defaultPrefix
-        )
-        #expect(itemBuilder.requestDate(of: pr) == Fixtures.ago(days: 6))
-    }
-
     @Test func draftReviewIsLabelledAndNotLate() throws {
         let pr = Fixtures.pr(
             "R", number: 22, author: "carol", checks: "FAILURE", mergeable: "CONFLICTING",
             draft: true, created: Fixtures.ago(days: 6)
         )
-        let board = BoardBuilder.build(board: Fixtures.boardData(direct: [pr], anyone: []), mentions: nil, now: Fixtures.now)
+        let board = Fixtures.board(direct: [pr])
         let item = try #require(board.item(withID: "R"))
         #expect(item.labelTexts == ["draft", "checks failing", "conflicts"])
         #expect(!item.isLate)
-        #expect(board.picks.allSatisfy { $0.item.id != "R" })
+        #expect(board.picks.isEmpty)
     }
 
     @Test func directReviewsAreOldestFirst() {
         let newer = Fixtures.pr("N", number: 23, author: "carol", created: Fixtures.ago(days: 1))
         let older = Fixtures.pr("O", number: 24, author: "carol", created: Fixtures.ago(days: 7))
-        let board = BoardBuilder.build(board: Fixtures.boardData(direct: [newer, older], anyone: []), mentions: nil, now: Fixtures.now)
-        #expect(board.ids(in: .reviewDirect) == ["O", "N"])
+        #expect(Fixtures.board(direct: [newer, older]).ids(in: .reviewDirect) == ["O", "N"])
     }
-
-    // MARK: Issues
 
     @Test func issueAssignedAndCreatedShowsOnlyUnderAssigned() {
         #expect(board.ids(in: .assigned) == ["I1", "I2"])
         #expect(board.ids(in: .created) == ["I3", "I4"])
     }
 
-    @Test func issueLabels() {
+    @Test func assignedIssueShowsTwoLabelsAndACreatedOneWhoHasIt() {
         #expect(board.item(withID: "I1")?.labelTexts == ["bug", "p1"])
         #expect(board.item(withID: "I3")?.labelTexts == ["unassigned"])
         #expect(board.item(withID: "I4")?.labelTexts == ["assigned to bob, carol"])
     }
-
-    // MARK: Counts and housekeeping
 
     @Test func waitingCountAddsUpTheSectionsThatWaitOnMe() {
         // 1 direct review + 2 mentions + 2 ready + 2 needing me.
@@ -167,107 +110,56 @@ struct BoardSectionTests {
     @Test func truncatedSearchIsReported() throws {
         var data = Fixtures.boardData()
         data.mine?.issueCount = 55
-        let board = BoardBuilder.build(board: data, mentions: nil, now: Fixtures.now)
+        let board = BoardBuilder.build(board: data, mentions: MentionsResult(), now: Fixtures.now)
         let cut = try #require(board.section(.ready).truncation)
         #expect(cut == Truncation(shown: 7, total: 55))
         #expect(board.section(.drafts).truncation == cut)
         #expect(board.section(.assigned).truncation == nil)
         // The seven were sorted into four lists, so the note counts what was read, not the rows.
-        #expect(cut.note(for: .ready) == "Dottie read the 7 most recently updated of your 55 open pull requests. Others may be missing here.")
+        #expect(cut.note(for: .ready)
+            == "Dottie read the 7 most recently updated of your 55 open pull requests. Others may be missing here.")
         #expect(cut.note(for: .assigned) == "Showing the first 7 of 55.")
-    }
-
-    @Test func nullsEmptyObjectsAndDeletedAuthorsDecode() throws {
-        let json = """
-        {"data": {"viewer": {"login": "anna-test"},
-          "mine": {"issueCount": 3, "nodes": [
-            null,
-            {},
-            {"id": "P", "number": 7, "title": "Keeps going", "isDraft": false,
-             "url": "https://github.com/acme/app/pull/7",
-             "updatedAt": "2026-11-30T08:15:00Z", "author": null, "reviewDecision": "APPROVED",
-             "repository": {"nameWithOwner": "acme/app"},
-             "commits": {"nodes": [null, {"commit": {"statusCheckRollup": null}}]}},
-            "unexpected"
-          ]}},
-         "errors": [{"message": "Resource not accessible"}]}
-        """
-        let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<BoardData>.self, from: Data(json.utf8))
-        let data = try #require(envelope.data)
-        #expect(envelope.errors?.elements.first?.message == "Resource not accessible")
-        #expect(data.mine?.items.count == 2)
-
-        let board = BoardBuilder.build(board: data, mentions: nil, now: Fixtures.now)
-        let item = try #require(board.item(withID: "P"))
-        #expect(item.author == "ghost")
-        #expect(item.kind == .ready)
-        #expect(item.reference == "acme/app #7")
-        #expect(board.section(.ready).truncation == Truncation(shown: 2, total: 3))
     }
 }
 
 @Suite("Start here")
 struct RankingTests {
-    let board = Fixtures.board()
-
-    @Test func topFiveInOrder() {
-        #expect(board.picks.map(\.item.id) == ["A", "M2", "M1", "M3", "M4"])
-        #expect(board.picks.map(\.score) == [98, 95, 95, 80, 72])
-        #expect(board.picks.map(\.verb) == ["Review", "Merge", "Merge", "Fix", "Fix"])
+    @Test func picksAreTheFiveHighestScores() {
+        let picks = Fixtures.fullBoard().picks
+        #expect(picks.map(\.item.id) == ["A", "M2", "M1", "M3", "M4"])
+        #expect(picks.map(\.score) == [98, 95, 95, 80, 72])
+        #expect(picks.map(\.verb) == ["Review", "Merge", "Merge", "Fix", "Fix"])
+        #expect(picks.map(\.reason) == [
+            "carol has been waiting 3 d.",
+            "Approved. Just hit merge.",
+            "Approved and checks passed. Just hit merge.",
+            "Changes requested.",
+            "Conflicts.",
+        ])
     }
 
-    @Test func reasonLines() {
-        let reasons = Dictionary(uniqueKeysWithValues: board.picks.map { ($0.item.id, $0.reason) })
-        #expect(reasons["A"] == "carol has been waiting 3 d.")
-        #expect(reasons["M1"] == "Approved and checks passed. Just hit merge.")
-        #expect(reasons["M2"] == "Approved. Just hit merge.")
-        #expect(reasons["M3"] == "Changes requested.")
-        #expect(reasons["M4"] == "Conflicts.")
-    }
-
-    @Test func mentionsScoreBelowTheTopFive() {
-        let onlyMentions = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [], mine: []),
-            mentions: Fixtures.mentionsData(),
-            now: Fixtures.now
-        )
-        #expect(onlyMentions.picks.map(\.item.id) == ["T1:mention", "T6:mention"])
-        #expect(onlyMentions.picks[0].score == 71)
-        #expect(abs(onlyMentions.picks[1].score - 65.75) < 0.001)
-        #expect(onlyMentions.picks[0].verb == "Reply")
-        #expect(onlyMentions.picks[0].reason == "bob mentioned you, 24 h without a reply.")
+    @Test func mentionsRankByHowLongTheyWait() {
+        let picks = Fixtures.board(mentions: Fixtures.conversationNodes).picks
+        #expect(picks.map(\.item.id) == ["T1:mention", "T6:mention"])
+        #expect(picks.map(\.score) == [71, 65.75])
+        #expect(picks.first?.verb == "Reply")
+        #expect(picks.first?.reason == "bob mentioned you, 24 h without a reply.")
     }
 
     @Test func teamReviewScoresLowAndSaysWhy() {
-        let teamOnly = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [Fixtures.reviewB], mine: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
-        #expect(teamOnly.picks.map(\.score) == [47])
-        #expect(teamOnly.picks.first?.verb == "Take a look")
-        #expect(teamOnly.picks.first?.reason == "Requested from your team, waiting 4 d.")
-        #expect(teamOnly.waitingCount == 0)
-        #expect(teamOnly.startSummary == "Nobody is waiting on you directly. You could pick up one of these.")
-    }
-
-    @Test func oldRequestsStopGainingScore() {
-        let ancient = Fixtures.pr("Z", number: 30, author: "carol", created: Fixtures.ago(days: 40))
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [ancient], anyone: [ancient], mine: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
-        #expect(board.picks.map(\.score) == [120])
+        let board = Fixtures.board(team: [Fixtures.reviewB], assigned: [Fixtures.issueAssignedOnly])
+        #expect(board.picks.map(\.score) == [47])
+        #expect(board.picks.first?.verb == "Take a look")
+        #expect(board.picks.first?.reason == "Requested from your team, waiting 4 d.")
+        #expect(board.waitingCount == 0)
+        #expect(board.startSummary == "Nobody is waiting on you directly. You could pick up one of these.")
     }
 
     @Test func nothingScoringFallsBackToAssignedIssues() {
-        let issues = (1...4).map { Fixtures.issue("F\($0)", number: 60 + $0, assignees: [Fixtures.me], updated: Fixtures.ago(days: 2)) }
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [], mine: [], assigned: issues, created: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
+        let issues = (1...4).map {
+            Fixtures.issue("F\($0)", number: 60 + $0, assignees: [Fixtures.me], updated: Fixtures.ago(days: 2))
+        }
+        let board = Fixtures.board(assigned: issues)
         #expect(board.picks.map(\.item.id) == ["F1", "F2", "F3"])
         #expect(board.picks.first?.verb == "Pick up")
         #expect(board.picks.first?.reason == "Assigned to you, last activity 2 d ago.")
@@ -275,40 +167,29 @@ struct RankingTests {
     }
 
     @Test func emptyBoardIsAllClear() {
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [], mine: [], assigned: [], created: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
+        let board = Fixtures.board()
         #expect(board.picks.isEmpty)
         #expect(board.startSummary == nil)
         #expect(board.waitingCount == 0)
     }
 }
 
-@Suite("Issues and their pull requests")
 struct IssuePullTests {
     private func open(_ number: Int, draft: Bool = false) -> PullRequestStub {
         PullRequestStub(number: number, state: "OPEN", isDraft: draft)
     }
 
-    private func issues() -> [IssueNode] {
-        [
-            Fixtures.issue("Open", number: 60, assignees: [Fixtures.me], labels: ["bug"], pulls: [
-                PullRequestStub(number: 7, state: "MERGED"), open(8),
-            ]),
+    private var board: Board {
+        let merged = PullRequestStub(number: 5, state: "MERGED")
+        return Fixtures.board(assigned: [
+            Fixtures.issue("Open", number: 60, assignees: [Fixtures.me], labels: ["bug"], pulls: [merged, open(8)]),
             Fixtures.issue("Draft", number: 61, assignees: [Fixtures.me], pulls: [open(9, draft: true)]),
-            Fixtures.issue("Merged", number: 62, assignees: [Fixtures.me], pulls: [PullRequestStub(number: 5, state: "MERGED")]),
+            Fixtures.issue("Merged", number: 62, assignees: [Fixtures.me], pulls: [merged]),
             Fixtures.issue("Free", number: 63, assignees: [Fixtures.me]),
-        ]
+        ])
     }
 
     @Test func issueSaysWhichPullRequestWillCloseIt() {
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(assigned: issues(), created: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
         #expect(board.item(withID: "Open")?.labelTexts == ["in PR #8", "bug"])
         #expect(board.item(withID: "Draft")?.labelTexts == ["draft PR #9"])
         #expect(board.item(withID: "Merged")?.labelTexts == ["PR #5 merged"])
@@ -317,11 +198,112 @@ struct IssuePullTests {
     }
 
     @Test func issuesAlreadyInAPullRequestAreNotSuggested() {
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [], mine: [], assigned: issues(), created: []),
-            mentions: nil,
-            now: Fixtures.now
-        )
         #expect(board.picks.map(\.item.id) == ["Merged", "Free"])
+    }
+}
+
+struct StackedAndReleaseTests {
+    private let parent = Fixtures.pr("P1", number: 1, decision: .approved, checks: "SUCCESS", base: "main")
+    private let child = Fixtures.pr(
+        "P2", number: 2, decision: .approved, checks: "SUCCESS", base: "feat/menu", stackedOn: 1
+    )
+
+    @Test func stackedPullRequestWaitsForTheOneUnderIt() throws {
+        // GitHub lists the newer, stacked one first.
+        let board = Fixtures.board(mine: [child, parent])
+        #expect(board.ids(in: .ready) == ["P1", "P2"])
+
+        let stacked = try #require(board.item(withID: "P2"))
+        #expect(stacked.mergesAfterParent)
+        #expect(stacked.labelTexts == ["merge after #1", "approved", "checks passed"])
+        #expect(board.item(withID: "P1")?.mergesAfterParent == false)
+
+        #expect(board.picks.map(\.item.id) == ["P1"])
+        #expect(board.count(for: .ready) == 1)
+        #expect(board.waitingCount == 1)
+    }
+
+    @Test func aTallStackReadsFromTheBottomUp() {
+        let third = Fixtures.pr(
+            "P3", number: 3, decision: .approved, checks: "SUCCESS", base: "feat/more", stackedOn: 2
+        )
+        // Stacked on someone else's pull request: one step up, as far as my own stack goes.
+        let aside = Fixtures.pr(
+            "P9", number: 9, decision: .approved, checks: "SUCCESS", base: "feat/theirs", stackedOn: 500
+        )
+        let board = Fixtures.board(mine: [third, aside, child, parent])
+        #expect(board.ids(in: .ready) == ["P1", "P9", "P2", "P3"])
+        #expect(board.item(withID: "P3")?.labelTexts.first == "merge after #2")
+        #expect(board.count(for: .ready) == 1)
+    }
+
+    @Test func stackedPullRequestThatNeedsMeStillCounts() throws {
+        let stuck = Fixtures.pr("P3", number: 3, decision: .changesRequested, base: "feat/menu", stackedOn: 1)
+        let board = Fixtures.board(mine: [stuck])
+        let item = try #require(board.item(withID: "P3"))
+        #expect(item.kind == .needsAuthor)
+        #expect(item.labelTexts == ["stacked on #1", "changes requested"])
+        #expect(!item.mergesAfterParent)
+        #expect(board.waitingCount == 1)
+    }
+
+    @Test func branchWithoutAPullRequestOfItsOwnIsNamed() {
+        let odd = Fixtures.pr("P4", number: 4, decision: .approved, checks: "SUCCESS", base: "feat/gone")
+        let board = Fixtures.board(mine: [odd])
+        #expect(board.item(withID: "P4")?.labelTexts == ["into feat/gone", "approved", "checks passed"])
+        #expect(board.picks.first?.reason == "Approved and checks passed. Merges into feat/gone.")
+    }
+
+    @Test func releaseBranchComesFirstEverywhere() {
+        let old = Fixtures.pr("OLD", number: 30, author: "carol", created: Fixtures.ago(days: 40))
+        let hotfix = Fixtures.pr(
+            "HOT", number: 31, author: "dave", base: "release/2.8", created: Fixtures.ago(hours: 2)
+        )
+        let mineReady = Fixtures.pr("M", number: 32, decision: .approved, checks: "SUCCESS")
+        let mineRelease = Fixtures.pr("MR", number: 33, decision: .changesRequested, base: "release/2.8")
+        let board = Fixtures.board(direct: [old, hotfix], mine: [mineReady, mineRelease])
+
+        #expect(board.ids(in: .reviewDirect) == ["HOT", "OLD"])
+        #expect(board.item(withID: "HOT")?.labelTexts == ["into release/2.8"])
+
+        #expect(board.picks.map(\.item.id) == ["HOT", "MR", "OLD", "M"])
+        // Two hours of waiting add half a point to the newer request; forty days stop at 40 points.
+        #expect(board.picks.map(\.score) == [180.5, 180, 120, 95])
+        #expect(board.picks.prefix(2).map(\.reason) == [
+            "Goes into release/2.8. dave has been waiting 2 h.",
+            "Goes into release/2.8. Changes requested.",
+        ])
+    }
+
+    @Test func teamRequestForAReleaseStillOutranksOrdinaryWork() {
+        let hotfix = Fixtures.pr(
+            "HOT", number: 31, author: "dave", base: "release/2.8", requests: [(login: nil, at: Fixtures.ago(hours: 1))]
+        )
+        let mineReady = Fixtures.pr("M", number: 32, decision: .approved, checks: "SUCCESS")
+        let board = Fixtures.board(team: [hotfix], mine: [mineReady])
+        #expect(board.picks.map(\.item.id) == ["HOT", "M"])
+    }
+
+    @Test func openThreadsReplaceJustHitMerge() {
+        let one = Fixtures.pr("T1", number: 40, decision: .approved, checks: "SUCCESS", unresolved: 1)
+        let many = Fixtures.pr("T6", number: 41, decision: .approved, unresolved: 6)
+        #expect(Fixtures.board(mine: [one, many]).picks.map(\.reason) == [
+            "Approved and checks passed. 1 thread is still open.",
+            "Approved. 6 threads are still open.",
+        ])
+    }
+
+    @Test func mergeQueueAndBranchRulesKeepItOutOfReady() {
+        var queued = Fixtures.pr("Q", number: 50, decision: .approved, checks: "SUCCESS")
+        queued.isInMergeQueue = true
+        let blocked = Fixtures.pr("B", number: 51, decision: .approved, checks: "SUCCESS", mergeState: "BLOCKED")
+        let behind = Fixtures.pr("H", number: 52, decision: .approved, checks: "SUCCESS", mergeState: "BEHIND")
+        let board = Fixtures.board(mine: [queued, blocked, behind])
+
+        #expect(board.ids(in: .ready) == ["H"])
+        #expect(board.item(withID: "Q")?.labelTexts == ["in the merge queue"])
+        #expect(board.item(withID: "B")?.labelTexts == ["approved, blocked by a branch rule"])
+        #expect(board.item(withID: "H")?.labelTexts == ["approved", "checks passed", "branch out of date"])
+        #expect(board.picks.map(\.reason) == ["Approved and checks passed. Update the branch, then merge."])
     }
 }

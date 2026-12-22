@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import Dottie
 
 enum Fixtures {
@@ -73,7 +74,12 @@ enum Fixtures {
         ActivityNode(author: ActorRef(typename: "User", login: login), submittedAt: time, state: state, note: note)
     }
 
-    static func thread(openedBy opener: String, lastBy latest: String, at time: Date, resolved: Bool = false) -> ThreadNode {
+    static func thread(
+        openedBy opener: String,
+        lastBy latest: String,
+        at time: Date,
+        resolved: Bool = false
+    ) -> ThreadNode {
         ThreadNode(
             isResolved: resolved,
             opener: Connection([said(opener, at: time.addingTimeInterval(-3_600))]),
@@ -81,7 +87,6 @@ enum Fixtures {
         )
     }
 
-    /// Someone else's pull request I took part in.
     static func followed(
         _ id: String,
         number: Int,
@@ -106,12 +111,6 @@ enum Fixtures {
         return node
     }
 
-    /// What was said on one of my own pull requests, as the follow-ups request reports it.
-    /// - Parameters:
-    ///   - broughtUpToDate: a merge commit on top of my last change.
-    ///   - verdicts: each reviewer's latest approval or request for changes.
-    ///   - reviews: each reviewer's latest review of any kind.
-    ///   - repliedInReview: my last answer in a review thread.
     static func activity(
         _ id: String,
         lastCommit: Date = ago(days: 2),
@@ -124,7 +123,8 @@ enum Fixtures {
     ) -> PullRequestNode {
         var commits = [CommitNode(commit: Commit(committedDate: lastCommit, parents: ParentCount(totalCount: 1)))]
         if let broughtUpToDate {
-            commits.append(CommitNode(commit: Commit(committedDate: broughtUpToDate, parents: ParentCount(totalCount: 2))))
+            let merge = Commit(committedDate: broughtUpToDate, parents: ParentCount(totalCount: 2))
+            commits.append(CommitNode(commit: merge))
         }
         return PullRequestNode(
             id: id,
@@ -174,7 +174,9 @@ enum Fixtures {
     static let approvedPassing = pr("M1", number: 1, decision: .approved, checks: "SUCCESS", updated: ago(hours: 1))
     static let approvedByReviewOnly = pr("M2", number: 2, decision: nil, reviews: [.approved], updated: ago(hours: 3))
     static let changesRequested = pr("M3", number: 3, decision: .changesRequested, checks: "SUCCESS")
-    static let approvedConflicting = pr("M4", number: 4, decision: .approved, checks: "SUCCESS", mergeable: "CONFLICTING")
+    static let approvedConflicting = pr(
+        "M4", number: 4, decision: .approved, checks: "SUCCESS", mergeable: "CONFLICTING"
+    )
     static let waitingOnBob = pr("M5", number: 5, decision: .reviewRequired, reviewers: ["bob"], updated: ago(days: 5))
     static let draft = pr("M6", number: 6, draft: true)
     static let approvedPending = pr("M7", number: 7, decision: .approved, checks: "PENDING")
@@ -184,11 +186,12 @@ enum Fixtures {
         waitingOnBob, draft, approvedPending,
     ]
 
-    /// Review A was asked of me directly three days ago; B went to my team only.
+    /// The latest request went to someone else, so waiting on me counts from the one before.
     static let reviewA = pr(
         "A", number: 20, author: "carol", decision: .reviewRequired,
         created: ago(days: 9), requests: [(login: "dave", at: ago(days: 1)), (login: "Anna-Test", at: ago(days: 3))]
     )
+    /// A request without a login went to a team.
     static let reviewB = pr(
         "B", number: 21, author: "dave", decision: .reviewRequired,
         created: ago(days: 8), requests: [(login: nil, at: ago(days: 4))]
@@ -242,7 +245,10 @@ enum Fixtures {
             createdAt: time,
             submittedAt: time,
             url: url,
-            reactionGroups: LossyArray([ReactionGroup(viewerHasReacted: false), ReactionGroup(viewerHasReacted: reacted)])
+            reactionGroups: LossyArray([
+                ReactionGroup(viewerHasReacted: false),
+                ReactionGroup(viewerHasReacted: reacted),
+            ])
         )
     }
 
@@ -275,14 +281,20 @@ enum Fixtures {
     }
 
     static let unansweredMention = conversation("T1", number: 50, comments: [
-        comment("bob", "@anna-test can you look?", at: ago(days: 1), url: "https://github.com/acme/app/issues/50#issuecomment-1"),
+        comment(
+            "bob", "@anna-test can you look?", at: ago(days: 1),
+            url: "https://github.com/acme/app/issues/50#issuecomment-1"
+        ),
     ])
     static let answeredMention = conversation("T2", number: 51, comments: [
         comment("bob", "ping @Anna-Test", at: ago(days: 2)),
         comment(me, "On it.", at: ago(days: 1)),
     ])
     static let mentionInResolvedThread = conversation("T3", number: 52, isPullRequest: true, threads: [
-        ThreadNode(isResolved: true, comments: Connection([comment("bob", "@anna-test is this right?", at: ago(hours: 6))])),
+        ThreadNode(
+            isResolved: true,
+            comments: Connection([comment("bob", "@anna-test is this right?", at: ago(hours: 6))])
+        ),
     ])
     static let mentionWithMyReaction = conversation("T4", number: 53, comments: [
         comment("bob", "@anna-test FYI", at: ago(hours: 8), reacted: true),
@@ -290,11 +302,16 @@ enum Fixtures {
     static let lookalikeHandles = conversation("T5", number: 54, comments: [
         comment("bob", "cc @anna-test-other and x@anna-test.dev", at: ago(hours: 4)),
     ])
-    /// I commented five hours ago, then a review body mentioned me three hours ago.
+    /// My own comment is older than the mention, so it answers nothing.
     static let mentionInReviewBody = conversation(
         "T6", number: 55, isPullRequest: true,
         comments: [comment(me, "Pushed a fix.", at: ago(hours: 5))],
-        reviews: [comment("frank", "@anna-test please check the edge case", at: ago(hours: 3), url: "https://github.com/acme/app/pull/55#pullrequestreview-9")]
+        reviews: [
+            comment(
+                "frank", "@anna-test please check the edge case", at: ago(hours: 3),
+                url: "https://github.com/acme/app/pull/55#pullrequestreview-9"
+            ),
+        ]
     )
 
     static let conversationNodes = [
@@ -328,7 +345,9 @@ enum Fixtures {
         )
     }
 
-    static func board(hideStamps: [String: Date] = [:], pins: [Pin] = []) -> Board {
+    // MARK: - Boards
+
+    static func fullBoard(hideStamps: [String: Date] = [:], pins: [Pin] = []) -> Board {
         BoardBuilder.build(
             board: boardData(),
             mentions: MentionFinder.result(in: mentionsData(), me: me),
@@ -337,32 +356,49 @@ enum Fixtures {
             pins: pins
         )
     }
-}
 
-extension BoardBuilder {
-    /// Takes the mentions as GitHub returns them; the app runs them through `MentionFinder` once per refresh.
-    static func build(
-        board data: BoardData,
-        mentions: MentionsData?,
+    static func board(
+        direct: [PullRequestNode] = [],
+        team: [PullRequestNode] = [],
+        mine: [PullRequestNode] = [],
+        assigned: [IssueNode] = [],
+        created: [IssueNode] = [],
+        mentions: [ConversationNode] = [],
         followUps: FollowUpsData? = nil,
         releases: [PullRequestNode] = [],
-        priorityBranchPrefix: String = PriorityBranch.defaultPrefix,
         twoApprovalIDs: Set<String> = [],
-        now: Date,
         hideStamps: [String: Date] = [:]
     ) -> Board {
-        let me = data.viewer?.login ?? ""
-        let found = mentions.map { MentionFinder.result(in: $0, me: me) } ?? MentionsResult()
-        return build(
-            board: data,
-            mentions: found,
+        BoardBuilder.build(
+            board: boardData(direct: direct, anyone: direct + team, mine: mine, assigned: assigned, created: created),
+            mentions: MentionFinder.result(in: mentionsData(mentions), me: me),
             followUps: followUps,
             releases: releases,
-            priorityBranchPrefix: priorityBranchPrefix,
             twoApprovalIDs: twoApprovalIDs,
             now: now,
             hideStamps: hideStamps
         )
+    }
+
+    @MainActor static func model() -> AppModel {
+        AppModel.sample(board: boardData(), mentions: mentionsData(), now: now)
+    }
+
+    // MARK: - Temporary storage
+
+    static func withDefaults(_ body: (UserDefaults, _ suite: String) throws -> Void) throws {
+        let suite = "DottieTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try body(defaults, suite)
+    }
+
+    /// The folder doesn't exist yet, because creating it is up to the app.
+    static func withTemporaryFile(_ body: (URL) throws -> Void) throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "DottieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try body(folder.appending(path: "file.json", directoryHint: .notDirectory))
     }
 }
 

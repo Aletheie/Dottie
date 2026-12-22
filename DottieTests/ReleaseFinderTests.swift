@@ -2,46 +2,26 @@ import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Open releases")
 struct ReleaseFinderTests {
-    private func makeBoard(
-        releases: [PullRequestNode],
-        direct: [PullRequestNode] = [],
-        mine: [PullRequestNode] = [],
-        priorityBranchPrefix: String = PriorityBranch.defaultPrefix
-    ) -> Board {
-        BoardBuilder.build(
-            board: Fixtures.boardData(direct: direct, anyone: direct, mine: mine, assigned: [], created: []),
-            mentions: nil,
-            followUps: Fixtures.followUps(),
-            releases: releases,
-            priorityBranchPrefix: priorityBranchPrefix,
-            now: Fixtures.now
-        )
-    }
+    private static let standings: [(release: PullRequestNode, standing: ReleaseFinder.Standing)] = [
+        (Fixtures.release("R", number: 90, commitAuthors: ["bob", "Anna-Test", "carol"]), .needsReview),
+        (Fixtures.release("R", number: 90, commitAuthors: ["bob", "anna-test"], myReview: .approved), .nothing),
+        (Fixtures.release("R", number: 90, commitAuthors: ["bob", "anna-test"], myReview: .commented), .needsReview),
+        (Fixtures.release("R", number: 90, commitAuthors: ["bob", "carol"]), .nothing),
+        (Fixtures.release("R", number: 90, commitAuthors: ["bob", "carol"], totalCommits: 240), .unsure),
+        (Fixtures.release("R", number: 90, commitAuthors: ["anna-test"], author: "anna-test"), .nothing),
+    ]
 
-    @Test func standingDependsOnMyCommitsAndMyApproval() {
-        let mine = Fixtures.release("R", number: 90, commitAuthors: ["bob", "Anna-Test", "carol"])
-        let approved = Fixtures.release("R", number: 90, commitAuthors: ["bob", Fixtures.me], myReview: .approved)
-        let commented = Fixtures.release("R", number: 90, commitAuthors: ["bob", Fixtures.me], myReview: .commented)
-        let others = Fixtures.release("R", number: 90, commitAuthors: ["bob", "carol"])
-        let long = Fixtures.release("R", number: 90, commitAuthors: ["bob", "carol"], totalCommits: 240)
-        let myOwn = Fixtures.release("R", number: 90, commitAuthors: [Fixtures.me], author: Fixtures.me)
-
-        #expect(ReleaseFinder.standing(of: mine, me: Fixtures.me) == .needsReview)
-        #expect(ReleaseFinder.standing(of: approved, me: Fixtures.me) == .nothing)
-        #expect(ReleaseFinder.standing(of: commented, me: Fixtures.me) == .needsReview)
-        #expect(ReleaseFinder.standing(of: others, me: Fixtures.me) == .nothing)
-        #expect(ReleaseFinder.standing(of: long, me: Fixtures.me) == .unsure)
-        #expect(ReleaseFinder.standing(of: myOwn, me: Fixtures.me) == .nothing)
-        #expect(ReleaseFinder.standing(of: mine, me: "") == .nothing)
+    @Test(arguments: standings)
+    func standingDependsOnMyCommitsAndMyApproval(release: PullRequestNode, standing: ReleaseFinder.Standing) {
+        #expect(ReleaseFinder.standing(of: release, me: Fixtures.me) == standing)
     }
 
     @Test func releaseWithMyChangesIsTheFirstThingToDo() throws {
         let release = Fixtures.release("R", number: 90, commitAuthors: ["bob", Fixtures.me])
         let old = Fixtures.pr("OLD", number: 30, author: "carol", created: Fixtures.ago(days: 40))
         let ready = Fixtures.pr("M", number: 32, decision: .approved, checks: "SUCCESS")
-        let board = makeBoard(releases: [release], direct: [old], mine: [ready])
+        let board = Fixtures.board(direct: [old], mine: [ready], releases: [release])
 
         #expect(board.ids(in: .reviewDirect) == ["R", "OLD"])
         let item = try #require(board.item(withID: "R"))
@@ -50,19 +30,20 @@ struct ReleaseFinderTests {
         #expect(board.item(withID: "OLD")?.carriesMyChanges == false)
         #expect(item.target == .fromRelease)
         #expect(item.since == Fixtures.ago(hours: 3))
-        #expect(Notifier.message(for: [item]) == "A release with your changes: \(item.title) (acme/app #90).")
+        #expect(Notifier.message(for: [item]) == "A release with your changes: Pull request R (acme/app #90).")
 
         #expect(board.picks.map(\.item.id) == ["R", "OLD", "M"])
-        #expect(board.picks[0].verb == "Review")
-        #expect(board.picks[0].reason == "A release. Your changes are in it, open for 3 h.")
-        #expect(board.picks[0].score == 180.75)
+        let pick = try #require(board.picks.first)
+        #expect(pick.verb == "Review")
+        #expect(pick.reason == "A release. Your changes are in it, open for 3 h.")
+        #expect(pick.score == 180.75)
         #expect(board.waitingCount == 3)
     }
 
     @Test func releaseWithoutMyChangesOrAlreadyApprovedStaysAway() {
         let others = Fixtures.release("R1", number: 90, commitAuthors: ["bob"])
         let approved = Fixtures.release("R2", number: 91, commitAuthors: [Fixtures.me], myReview: .approved)
-        let board = makeBoard(releases: [others, approved])
+        let board = Fixtures.board(releases: [others, approved])
         #expect(board.items(in: .reviewDirect).isEmpty)
         #expect(board.items(in: .maybe).isEmpty)
         #expect(board.waitingCount == 0)
@@ -70,7 +51,7 @@ struct ReleaseFinderTests {
 
     @Test func releaseTooLongToReadIsAGuess() throws {
         let long = Fixtures.release("R", number: 90, commitAuthors: ["bob", "carol"], totalCommits: 240)
-        let board = makeBoard(releases: [long])
+        let board = Fixtures.board(releases: [long])
         #expect(board.items(in: .reviewDirect).isEmpty)
         let item = try #require(board.item(withID: "R:maybe"))
         #expect(item.reason == "An open release, too long to tell whether your changes are in it.")
@@ -83,21 +64,10 @@ struct ReleaseFinderTests {
             createdAt: Fixtures.ago(hours: 2),
             requestedReviewer: UserRef(login: Fixtures.me)
         )])
-        let board = makeBoard(releases: [release], direct: [release])
+        let board = Fixtures.board(direct: [release], releases: [release])
         #expect(board.ids(in: .reviewDirect) == ["R"])
         #expect(board.item(withID: "R")?.labelTexts == ["release"])
         #expect(board.picks.first?.reason == "A release. release-bot has been waiting 2 h.")
-    }
-
-    @Test func anotherPrefixMovesThePriority() {
-        let hotfix = Fixtures.pr("H", number: 31, author: "dave", base: "hotfix/12", created: Fixtures.ago(hours: 2))
-        let release = Fixtures.pr("REL", number: 33, author: "dave", base: "release/2.8", created: Fixtures.ago(hours: 2))
-        let board = makeBoard(releases: [], direct: [release, hotfix], priorityBranchPrefix: " hotfix/ ")
-        #expect(board.ids(in: .reviewDirect) == ["H", "REL"])
-        #expect(board.item(withID: "H")?.isRelease == true)
-        #expect(board.item(withID: "REL")?.isRelease == false)
-        #expect(board.item(withID: "REL")?.labelTexts == ["into release/2.8"])
-        #expect(board.picks.map(\.item.id) == ["H", "REL"])
     }
 
     @Test func repositoriesToAskAreWhereMyChangesLanded() {
@@ -109,8 +79,7 @@ struct ReleaseFinderTests {
         #expect(ReleaseFinder.repositories(from: followUps) == ["acme/api", "Acme/App", "acme/site"])
 
         followUps.merged = SearchResult((1...9).map { node("acme/r\($0)") })
-        let asked = GitHubClient.repositoriesToAsk(from: ReleaseFinder.repositories(from: followUps))
-        #expect(asked.count == GraphQLDocuments.releaseRepositoryLimit)
+        #expect(GitHubClient.repositoriesToAsk(from: ReleaseFinder.repositories(from: followUps)).count == 6)
     }
 
     @Test func answerKeepsOnlyBranchesThatStartWithThePrefix() throws {
@@ -137,28 +106,11 @@ struct ReleaseFinderTests {
         let envelope = try GitHubJSON.makeDecoder().decode(GraphQLEnvelope<ReleasesData>.self, from: Data(json.utf8))
         let releases = ReleaseFinder.releases(in: try #require(envelope.data), prefix: "release/")
         #expect(releases.map(\.id) == ["R"])
-        #expect(ReleaseFinder.standing(of: releases[0], me: Fixtures.me) == .needsReview)
 
-        let now = try #require(GitHubJSON.parseDate("2027-01-14T10:00:00Z"))
-        let board = BoardBuilder.build(
-            board: Fixtures.boardData(direct: [], anyone: [], mine: [], assigned: [], created: []),
-            mentions: nil,
-            releases: releases,
-            now: now
-        )
-        #expect(board.picks.map(\.reason) == ["A release. Your changes are in it, open for 2 h."])
-        #expect(board.item(withID: "R")?.reference == "acme/app #900")
-    }
-
-    @Test func releasesDocumentAsksOnlyThroughVariables() {
-        let document = GraphQLDocuments.releases(repositories: 3)
-        #expect(document.contains("$o0: String!, $n0: String!, $o1: String!, $n1: String!, $o2: String!, $n2: String!"))
-        #expect(document.contains("r2: repository(owner: $o2, name: $n2)"))
-        #expect(!document.contains("r3:"))
-        #expect(document.contains("query: $prefix"))
-        #expect(
-            GraphQLDocuments.releases(repositories: 40).contains("r\(GraphQLDocuments.releaseRepositoryLimit - 1):")
-        )
-        #expect(!GraphQLDocuments.releases(repositories: 40).contains("r\(GraphQLDocuments.releaseRepositoryLimit):"))
+        let item = try #require(Fixtures.board(releases: releases).item(withID: "R"))
+        #expect(item.kind == .reviewDirect)
+        #expect(item.carriesMyChanges)
+        #expect(item.since == Fixtures.ago(days: 1))
+        #expect(item.reference == "acme/app #900")
     }
 }

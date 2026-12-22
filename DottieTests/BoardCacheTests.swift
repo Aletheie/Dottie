@@ -2,17 +2,9 @@ import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Cache")
 struct BoardCacheTests {
-    private func withCacheFile(_ body: (URL) throws -> Void) throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "DottieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try body(folder.appending(path: "board.json", directoryHint: .notDirectory))
-    }
-
     @Test func boardSurvivesARoundTripAndStaysPrivate() throws {
-        try withCacheFile { file in
+        try Fixtures.withTemporaryFile { file in
             let mentions = MentionFinder.result(in: Fixtures.mentionsData(), me: Fixtures.me)
             let scope = OwnerScope(owners: [RepositoryOwner(login: "acme")])
             BoardCache.save(
@@ -32,7 +24,7 @@ struct BoardCacheTests {
             #expect(loaded.scope == scope)
             #expect(loaded.mentions == mentions)
             let rebuilt = BoardBuilder.build(board: loaded.board, mentions: loaded.mentions, now: Fixtures.now)
-            #expect(rebuilt == Fixtures.board())
+            #expect(rebuilt == Fixtures.fullBoard())
 
             let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
             #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
@@ -41,7 +33,7 @@ struct BoardCacheTests {
         }
     }
 
-    @Test func releasesGoWithThePrefixTheyWereFoundFor() {
+    @Test func releasesGoOnlyWhenThePrefixChanges() {
         var cache = CachedBoard(
             savedAt: Fixtures.now,
             scope: .all,
@@ -55,13 +47,15 @@ struct BoardCacheTests {
 
         cache.setPriorityBranch("hotfix/")
         #expect(cache.releases.isEmpty)
-        #expect(cache.priorityBranch == "hotfix/")
     }
 
     @Test func missingOrBrokenFileMeansNoCache() throws {
-        try withCacheFile { file in
+        try Fixtures.withTemporaryFile { file in
             #expect(BoardCache.load(from: file) == nil)
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try Data("not json".utf8).write(to: file)
             #expect(BoardCache.load(from: file) == nil)
         }

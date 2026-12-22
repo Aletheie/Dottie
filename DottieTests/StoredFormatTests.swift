@@ -3,7 +3,6 @@ import Testing
 @testable import Dottie
 
 /// Literal data as earlier versions of the app wrote it. A rename in the code must not change it.
-@Suite("Stored formats")
 struct StoredFormatTests {
     private let notes = #"""
     [
@@ -70,13 +69,6 @@ struct StoredFormatTests {
         ]
     }
 
-    private func withDefaults(_ body: (UserDefaults, _ suite: String) throws -> Void) throws {
-        let suite = "DottieTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        try body(defaults, suite)
-    }
-
     private func json(_ data: Data) throws -> NSObject {
         try #require(try JSONSerialization.jsonObject(with: data) as? NSObject)
     }
@@ -89,34 +81,35 @@ struct StoredFormatTests {
     }
 
     @Test func notesFileIsReadAndWrittenAsBefore() throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "DottieTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appending(path: "notes.json", directoryHint: .notDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data(notes.utf8).write(to: file)
+        try Fixtures.withTemporaryFile { file in
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data(notes.utf8).write(to: file)
 
-        let loaded = NotesFile.load(from: file)
-        #expect(loaded == [
-            Note(
-                id: try #require(UUID(uuidString: "0B5E1C5A-6E0B-4B58-9A3C-6B0E8F1D2A47")),
-                text: "Ask sam about acme/app#12",
-                createdAt: Fixtures.now
-            ),
-            Note(
-                id: try #require(UUID(uuidString: "7D3F9A10-2C44-4E7B-8F55-1A9C0D6E3B82")),
-                text: "Reply to lena",
-                createdAt: Fixtures.now,
-                doneAt: Fixtures.now.addingTimeInterval(3_600.5)
-            ),
-        ])
+            let loaded = NotesFile.load(from: file)
+            #expect(loaded == [
+                Note(
+                    id: try #require(UUID(uuidString: "0B5E1C5A-6E0B-4B58-9A3C-6B0E8F1D2A47")),
+                    text: "Ask sam about acme/app#12",
+                    createdAt: Fixtures.now
+                ),
+                Note(
+                    id: try #require(UUID(uuidString: "7D3F9A10-2C44-4E7B-8F55-1A9C0D6E3B82")),
+                    text: "Reply to lena",
+                    createdAt: Fixtures.now,
+                    doneAt: Fixtures.now.addingTimeInterval(3_600.5)
+                ),
+            ])
 
-        #expect(NotesFile.save(loaded, to: file))
-        #expect(try json(Data(contentsOf: file)) == json(Data(notes.utf8)))
+            #expect(NotesFile.save(loaded, to: file))
+            #expect(try json(Data(contentsOf: file)) == json(Data(notes.utf8)))
+        }
     }
 
     @Test func storedSettingsAreRead() throws {
-        try withDefaults { defaults, suite in
+        try Fixtures.withDefaults { defaults, suite in
             defaults.setPersistentDomain(settings, forName: suite)
             let preferences = Preferences(defaults: defaults)
 
@@ -147,11 +140,11 @@ struct StoredFormatTests {
     }
 
     @Test func settingsAreWrittenAsBefore() throws {
-        try withDefaults { source, sourceSuite in
+        try Fixtures.withDefaults { source, sourceSuite in
             source.setPersistentDomain(settings, forName: sourceSuite)
             let stored = Preferences(defaults: source)
 
-            try withDefaults { defaults, suite in
+            try Fixtures.withDefaults { defaults, suite in
                 let preferences = Preferences(defaults: defaults)
                 preferences.refreshInterval = stored.refreshInterval
                 preferences.notificationsEnabled = stored.notificationsEnabled
