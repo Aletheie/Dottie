@@ -27,6 +27,25 @@ struct PreferencesTests {
         }
     }
 
+    @Test(arguments: [
+        [:],
+        ["pins": Data(
+            #"[ {"id":"A","kind":"ready","title":"T","repo":"acme/app","number":1,"author":"sam","since":0} ]"#.utf8
+        )],
+        ["pins": Data("not pins".utf8)],
+    ])
+    @MainActor
+    func launchLeavesSavedSettingsAlone(saved: [String: Data]) throws {
+        try Fixtures.withDefaults { defaults, suite in
+            defaults.setPersistentDomain(saved, forName: suite)
+
+            _ = AppModel(preferences: Preferences(defaults: defaults))
+
+            let left = defaults.persistentDomain(forName: suite) ?? [:]
+            #expect(left as NSDictionary == saved as NSDictionary)
+        }
+    }
+
     @Test func offNeverRefreshesAndTheRestCountInMinutes() {
         #expect(RefreshInterval.off.duration == nil)
         #expect(RefreshInterval.five.duration == .seconds(300))
