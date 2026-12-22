@@ -1,16 +1,13 @@
 import Testing
 @testable import Dottie
 
-@Suite("Shortened text")
 struct ShortenedTests {
-    @Test func shortTextStaysAsItIs() {
-        #expect("Short title".shortened(to: 56) == "Short title")
-        #expect(String(repeating: "x", count: 56).shortened(to: 56).count == 56)
-    }
-
-    @Test func longTextEndsInAnEllipsisWithinTheLimit() {
-        let cut = String(repeating: "word ", count: 30).shortened(to: 56)
-        #expect(cut.count <= 56)
-        #expect(cut.hasSuffix("word…"))
+    @Test(arguments: [
+        ("just fits", "just fits"),
+        ("just too long", "just too…"),
+        ("one two three", "one two…"),
+    ])
+    func textOverTheLimitEndsInAnEllipsis(text: String, expected: String) {
+        #expect(text.shortened(to: 9) == expected)
     }
 }

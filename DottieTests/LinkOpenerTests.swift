@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Links")
 struct LinkOpenerTests {
     @Test(arguments: [
         "https://github.com/acme/app/pull/1",

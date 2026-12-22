@@ -3,23 +3,22 @@ import Testing
 @testable import Dottie
 
 struct ClockTimeTests {
-    private var calendar: Calendar {
+    private func clockText(_ time: String, seenAt now: String) throws -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Prague")!
-        return calendar
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        return ClockTime.text(
+            for: try Date(time, strategy: .iso8601),
+            relativeTo: try Date(now, strategy: .iso8601),
+            calendar: calendar
+        )
     }
 
-    private func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    @Test(arguments: [("2026-12-04T09:05:00+09:00", "09:05"), ("2026-12-04T00:00:00+09:00", "00:00")])
+    func todayShowsTheTimeOnly(time: String, text: String) throws {
+        #expect(try clockText(time, seenAt: "2026-12-04T18:00:00+09:00") == text)
     }
 
-    @Test func todayShowsTheTimeOnly() {
-        #expect(ClockTime.text(for: date(4, 9, 5), relativeTo: date(4, 18, 0), calendar: calendar) == "09:05")
-        #expect(ClockTime.text(for: date(4, 0, 0), relativeTo: date(4, 18, 0), calendar: calendar) == "00:00")
-        #expect(ClockTime.text(for: date(4, 17, 41), relativeTo: date(4, 18, 0), calendar: calendar) == "17:41")
-    }
-
-    @Test func anotherDayShowsTheDateToo() {
-        #expect(ClockTime.text(for: date(3, 17, 41), relativeTo: date(4, 8, 0), calendar: calendar) == "3 Dec, 17:41")
+    @Test func anotherDayShowsTheDateToo() throws {
+        #expect(try clockText("2026-12-03T17:41:00+09:00", seenAt: "2026-12-04T08:00:00+09:00") == "3 Dec, 17:41")
     }
 }

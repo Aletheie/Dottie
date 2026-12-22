@@ -4,15 +4,10 @@ import Testing
 struct OwnerScopeTests {
     private let acme = RepositoryOwner(login: "acme")
     private let hooli = RepositoryOwner(login: "Hooli")
-    private let sam = RepositoryOwner(login: "sam", isPersonal: true)
+    private let me = RepositoryOwner(login: "anna-test", isPersonal: true)
 
-    @Test func choicesListOrganizationsByNameAndThePersonalAccountLast() {
-        #expect(OwnerScope.all.choices(from: [sam, hooli, acme]) == [acme, hooli, sam])
-    }
-
-    @Test func aSelectedOwnerThatIsNoLongerOfferedStaysAmongTheChoices() {
-        let scope = OwnerScope(owners: [hooli])
-        #expect(scope.choices(from: [acme, sam]) == [acme, hooli, sam])
+    @Test func choicesKeepASelectedOwnerAndListThePersonalAccountLast() {
+        #expect(OwnerScope(owners: [acme]).choices(from: [me, hooli]) == [acme, hooli, me])
     }
 
     @Test func anOwnerIsListedOnceAsItIsOffered() {

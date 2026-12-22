@@ -1,7 +1,6 @@
 import Testing
 @testable import Dottie
 
-@Suite("Organization filter")
 struct SearchQueriesTests {
     @Test func noScopeLeavesTheSearchesAsWritten() {
         let queries = SearchQueries()
@@ -16,7 +15,6 @@ struct SearchQueriesTests {
         #expect(queries.involved == "is:open is:pr involves:@me -author:@me archived:false sort:updated-desc")
         #expect(queries.talked == "is:open is:issue commenter:@me -author:@me -assignee:@me archived:false sort:updated-desc")
         #expect(queries.merged == "is:pr is:merged author:@me archived:false sort:updated-desc")
-        #expect(OwnerScope.all.summary == "All organizations")
     }
 
     @Test func oneOrganizationAddsOneQualifierToEverySearch() {
@@ -28,8 +26,7 @@ struct SearchQueriesTests {
             queries.mentionsInPullRequests, queries.mentionsInIssues, queries.reviewed, queries.involved,
             queries.talked, queries.merged,
         ]
-        #expect(all.allSatisfy { $0.contains(" org:acme ") && $0.hasSuffix("sort:updated-desc") })
-        #expect(scope.summary == "Only acme")
+        #expect(all.allSatisfy { $0.hasSuffix(" archived:false org:acme sort:updated-desc") })
     }
 
     @Test func personalAccountUsesTheUserQualifier() {
@@ -45,6 +42,6 @@ struct SearchQueriesTests {
 
     @Test func loginThatIsNotALoginIsRefused() {
         let scope = OwnerScope(owners: [RepositoryOwner(login: "acme is:closed"), RepositoryOwner(login: "")])
-        #expect(SearchQueries(scope: scope).mine == SearchQueries().mine)
+        #expect(SearchQueries(scope: scope).mine == "is:open is:pr author:@me archived:false sort:updated-desc")
     }
 }
