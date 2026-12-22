@@ -35,7 +35,8 @@ There are no third-party dependencies.
 ## Where things are
 
 - `Dottie/GitHub`: the queries, the client, and the call to `gh`.
-- `Dottie/Model`: what GitHub returns and what the board shows.
-- `Dottie/Logic`: functions that turn GitHub's answers into the board. No network, no UI, and most of the tests.
-- `Dottie/App`: the app's state, settings, cache and notifications.
-- `Dottie/Views`: the window, the menu bar and Settings.
+- `Dottie/Model`: what GitHub returns, what the board shows, and what the app stores (notes, pins, the cached board).
+- `Dottie/Logic`: functions that turn GitHub's answers into the board, work with the notes, and move through the card grid with the keyboard. No network and no UI.
+- `Dottie/App`: the app's state, settings, cache, notes file and notifications.
+- `Dottie/Views`: the window, the Notes panel, the menu bar, Settings and the About window.
+- `DottieTests`: the tests, most of them for `Dottie/Logic`.
