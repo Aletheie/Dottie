@@ -136,6 +136,7 @@ final class AppModel {
 
     private let client: GitHubClient?
     private let preferences: Preferences?
+    private let savesFiles: Bool
     private var loaded: CachedBoard?
     @ObservationIgnored private var hideStamps: [String: Date] {
         didSet { preferences?.hideStamps = hideStamps }
@@ -153,7 +154,7 @@ final class AppModel {
 
     private convenience init() {
         let inert = AppEnvironment.isInert
-        self.init(client: inert ? nil : GitHubClient(), preferences: inert ? nil : Preferences())
+        self.init(client: inert ? nil : GitHubClient(), preferences: inert ? nil : Preferences(), savesFiles: !inert)
         guard !inert else { return }
         launchesAtLogin = LoginItem.isEnabled
         notes = Notes.pruned(NotesFile.load(), now: clock())
@@ -164,9 +165,15 @@ final class AppModel {
         }
     }
 
-    private init(client: GitHubClient?, preferences: Preferences?, clock: @escaping () -> Date = Date.init) {
+    private init(
+        client: GitHubClient?,
+        preferences: Preferences?,
+        savesFiles: Bool = false,
+        clock: @escaping () -> Date = Date.init
+    ) {
         self.client = client
         self.preferences = preferences
+        self.savesFiles = savesFiles
         self.clock = clock
         refreshInterval = preferences?.refreshInterval ?? .standard
         notificationsEnabled = preferences?.notificationsEnabled ?? true
@@ -292,7 +299,7 @@ final class AppModel {
         loaded = next
         rebuild()
         pruneRememberedItems(against: data, mentionsLoaded: mentions != nil, followUpsLoaded: followUps != nil)
-        if preferences != nil { BoardCache.save(next) }
+        if savesFiles { BoardCache.save(next) }
     }
 
     private func pruneRememberedItems(against data: BoardData, mentionsLoaded: Bool, followUpsLoaded: Bool) {
@@ -462,7 +469,7 @@ final class AppModel {
     private func setNotes(_ changed: [Note]) {
         guard changed != notes else { return }
         notes = changed
-        if preferences != nil { NotesFile.save(changed) }
+        if savesFiles { NotesFile.save(changed) }
     }
 
     func link(to number: Int, in repo: String?) -> URL? {
@@ -576,7 +583,6 @@ final class AppModel {
 
 #if DEBUG
 extension AppModel {
-    /// Notes and the board are still saved to the app's own files, so a test may only change settings on it.
     convenience init(preferences: Preferences) {
         self.init(client: nil, preferences: preferences)
     }
