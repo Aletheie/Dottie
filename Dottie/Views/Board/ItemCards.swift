@@ -1,8 +1,7 @@
 import AppKit
+import Foundation
 import SwiftUI
 
-/// A suggestion on the start page, with its place in the order as a number in dots.
-/// The first one is the thing to do now, so its verb and number are set in ink.
 struct PickCard: View {
     let rank: Int
     let pick: Pick
@@ -128,9 +127,6 @@ struct ItemRow: View {
     }
 }
 
-// MARK: - Parts
-
-/// What to do with a pick. A click opens it in the browser.
 private struct VerbLink: View {
     let pick: Pick
     let isProminent: Bool
@@ -157,10 +153,9 @@ private struct VerbLink: View {
     }
 }
 
-/// What every item card shares: the surface, selecting and opening it, and its menu.
 private struct SelectableCard: ViewModifier {
     let item: BoardItem
-    var radius: CGFloat = CornerRadius.card
+    var radius = CornerRadius.card
 
     @Environment(AppModel.self) private var model
     @State private var isHovered = false
@@ -213,8 +208,9 @@ private struct SelectableCard: ViewModifier {
     /// a two-click gesture beside a one-click one would hold the selection back until it gave up.
     private func click() {
         let now = Date()
-        if model.selectedItemID == item.id, let lastClick, now.timeIntervalSince(lastClick) < NSEvent.doubleClickInterval {
-            self.lastClick = nil
+        let isSecondClick = lastClick.map { now.timeIntervalSince($0) < NSEvent.doubleClickInterval } ?? false
+        if isSecondClick, model.selectedItemID == item.id {
+            lastClick = nil
             model.open(item)
         } else {
             lastClick = now
@@ -256,7 +252,6 @@ private struct WaitText: View {
     }
 }
 
-/// Someone's words, set off with a bar the way a quotation is.
 private struct QuoteText: View {
     let text: String
 
@@ -292,7 +287,6 @@ private struct LabelChips: View {
     }
 }
 
-/// "owner/repo #12 · console · by someone", behind the dot that says whose move it is.
 private struct OriginLine: View {
     let item: BoardItem
 
@@ -319,8 +313,8 @@ private struct OriginLine: View {
     }
 }
 
-private extension Pick {
-    var spokenSummary: String {
+extension Pick {
+    fileprivate var spokenSummary: String {
         "\(verb) \(item.title). \(reason) \(item.reference)\(item.isLate ? ", late" : "")"
     }
 }

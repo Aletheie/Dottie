@@ -111,9 +111,9 @@ private struct SectionPage: View {
     }
 }
 
-private extension SectionKind {
-    /// Issues have little to say beyond their title, so they are rows, one under the other.
-    var showsRows: Bool {
+extension SectionKind {
+    /// Issues have little to say beyond their title, so they are rows, not cards.
+    fileprivate var showsRows: Bool {
         self == .assigned || self == .created
     }
 }

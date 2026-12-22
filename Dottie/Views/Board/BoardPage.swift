@@ -1,28 +1,20 @@
 import SwiftUI
 
-/// A group of cards as the arrow keys see it. A wide group is one card across.
 struct CardRun {
-    var ids: [BoardItem.ID]
+    let ids: [BoardItem.ID]
     var isWide = false
 }
 
-/// What the pages share: scrolling, the selection with the keys that move and act on it,
-/// and the empty state. The content is left out when every run is empty.
 struct BoardPage<Content: View>: View {
-    private let runs: [CardRun]
-    private let emptyText: String
-    private let content: Content
-    private let margin: CGFloat = 20
+    let runs: [CardRun]
+    let emptyText: String
+    @ContentBuilder let content: Content
 
     @Environment(AppModel.self) private var model
     @FocusState private var isFocused: Bool
     @State private var width: CGFloat = 0
 
-    init(runs: [CardRun], emptyText: String, @ContentBuilder content: () -> Content) {
-        self.runs = runs
-        self.emptyText = emptyText
-        self.content = content()
-    }
+    private let margin: CGFloat = 20
 
     private var isEmpty: Bool {
         runs.allSatisfy(\.ids.isEmpty)
@@ -105,13 +97,8 @@ struct BoardPage<Content: View>: View {
 }
 
 struct CardGroup<Cards: View>: View {
-    private let title: String
-    private let cards: Cards
-
-    init(title: String, @ContentBuilder cards: () -> Cards) {
-        self.title = title
-        self.cards = cards()
-    }
+    let title: String
+    @ContentBuilder let cards: Cards
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {

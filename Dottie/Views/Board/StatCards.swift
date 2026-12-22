@@ -1,27 +1,28 @@
+import Foundation
 import SwiftUI
 
-/// A card for each list that counts as waiting, side by side when there is room
-/// and two by two when there isn't. A click shows the list.
 struct StartStats: View {
+    private static let kinds = SectionKind.allCases.filter(\.countsAsWaiting)
+    private static let pairs = stride(from: 0, to: kinds.count, by: 2).map { start in
+        Array(kinds[start..<min(start + 2, kinds.count)])
+    }
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let kinds = SectionKind.allCases.filter(\.countsAsWaiting)
-        let pairs = stride(from: 0, to: kinds.count, by: 2).map { Array(kinds[$0..<min($0 + 2, kinds.count)]) }
-
         ViewThatFits(in: .horizontal) {
             HStack(spacing: CardGrid.spacing) {
-                ForEach(kinds) { kind in
-                    card(kind)
+                ForEach(Self.kinds) { kind in
+                    card(for: kind)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
 
             Grid(horizontalSpacing: CardGrid.spacing, verticalSpacing: CardGrid.spacing) {
-                ForEach(pairs, id: \.self) { pair in
+                ForEach(Self.pairs, id: \.self) { pair in
                     GridRow {
                         ForEach(pair) { kind in
-                            card(kind)
+                            card(for: kind)
                         }
                     }
                 }
@@ -29,12 +30,12 @@ struct StartStats: View {
         }
     }
 
-    private func card(_ kind: SectionKind) -> some View {
+    private func card(for kind: SectionKind) -> some View {
         let items = model.board.countedItems(in: kind)
         let late = items.count { $0.isLate }
 
         return StatCard(
-            caption: caption(kind),
+            caption: caption(for: kind),
             symbol: kind.symbol,
             value: items.count,
             alertNote: late > 0 ? "\(late) late" : nil
@@ -46,19 +47,17 @@ struct StartStats: View {
         .accessibilityHint("Shows \(kind.sidebarTitle)")
     }
 
-    private func caption(_ kind: SectionKind) -> String {
+    private func caption(for kind: SectionKind) -> String {
         switch kind {
         case .reviewDirect: "Reviews"
         case .mentions: "Mentions"
         case .ready: "To merge"
         case .needsAuthor: "To fix"
-        default: kind.sidebarTitle
+        case .start, .reviewTeam, .maybe, .withReviewers, .drafts, .assigned, .created: kind.sidebarTitle
         }
     }
 }
 
-/// A list in numbers: how many, how long the oldest has waited, and how many are late or,
-/// where nothing can be late, how many repositories they are spread over.
 struct SectionStats: View {
     let kind: SectionKind
 
@@ -92,15 +91,15 @@ struct SectionStats: View {
         switch kind {
         case .reviewDirect, .reviewTeam, .mentions: "Longest wait"
         case .withReviewers: "Longest idle"
-        default: "Oldest"
+        case .start, .ready, .needsAuthor, .maybe, .drafts, .assigned, .created: "Oldest"
         }
     }
 }
 
 private struct StatCard: View {
-    var caption: String
-    var symbol: String
-    var value: Int
+    let caption: String
+    let symbol: String
+    let value: Int
     var unit: String?
     var alertNote: String?
     var isAlert = false

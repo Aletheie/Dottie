@@ -76,6 +76,5 @@ struct MenuBarMenu: View {
         return model.error?.title ?? "Loading from GitHub"
     }
 
-    /// Keeps the menu from growing as wide as the longest title.
     private static let titleLimit = 56
 }

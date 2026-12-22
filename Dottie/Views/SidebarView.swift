@@ -52,7 +52,6 @@ private struct SidebarRow: View {
     }
 }
 
-/// A list's glyph on a soft grey dot. An empty list keeps only a faint glyph.
 private struct SectionDot: View {
     let symbol: String
     let isEmpty: Bool

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Things that went wrong without stopping the board, along the bottom of the page.
 struct NoticeBar: View {
     @Environment(AppModel.self) private var model
 
@@ -29,7 +28,7 @@ struct NoticeBar: View {
     }
 
     private var currentNotices: [String] {
-        // Without data the error takes the whole pane instead; see DetailView.
+        // Without data, DetailView gives the error the whole pane.
         guard model.hasData else { return [] }
         let stale = model.error.map { ["\($0.title). \($0.advice) Showing the last known state."] } ?? []
         return stale + model.warnings

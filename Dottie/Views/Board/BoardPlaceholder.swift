@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Nothing to show. Dottie's mark stands in, hollow as in the menu bar when nothing is waiting;
-/// its small dot circles while loading, and a struck ring says loading failed.
 struct BoardPlaceholder<Actions: View>: View {
     enum Mark {
         case empty
@@ -9,17 +7,10 @@ struct BoardPlaceholder<Actions: View>: View {
         case failed
     }
 
-    private let title: String
-    private let detail: String?
-    private let mark: Mark
-    private let actions: Actions
-
-    init(title: String, detail: String? = nil, mark: Mark = .empty, @ContentBuilder actions: () -> Actions) {
-        self.title = title
-        self.detail = detail
-        self.mark = mark
-        self.actions = actions()
-    }
+    let title: String
+    var detail: String?
+    let mark: Mark
+    @ContentBuilder let actions: Actions
 
     var body: some View {
         VStack(spacing: 16) {
