@@ -103,7 +103,9 @@ nonisolated enum MentionFinder {
             let before = range.lowerBound > body.startIndex ? body[body.index(before: range.lowerBound)] : nil
             let after = range.upperBound < body.endIndex ? body[range.upperBound] : nil
 
-            let startsClean = before.map { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "/" || $0 == "-") } ?? true
+            let startsClean = before.map {
+                !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "/" || $0 == "-")
+            } ?? true
             let endsClean = after.map { !($0.isLetter || $0.isNumber || $0 == "-") } ?? true
             if startsClean && endsClean { return true }
 

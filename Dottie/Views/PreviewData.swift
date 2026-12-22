@@ -5,7 +5,7 @@ enum PreviewData {
     static let me = "sam"
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func model(
+    static func makeModel(
         warnings: [String] = [],
         selectedSection: SectionKind = .start,
         selectsFirstItem: Bool = false,
@@ -49,11 +49,11 @@ enum PreviewData {
         Note(text: "Update the issue text of #401", createdAt: ago(days: 1), doneAt: ago(hours: 3)),
     ]
 
-    static func emptyModel() -> AppModel {
+    static func makeEmptyModel() -> AppModel {
         AppModel.sample(board: BoardData(viewer: UserRef(login: me)), now: now)
     }
 
-    static func failedModel() -> AppModel {
+    static func makeFailedModel() -> AppModel {
         AppModel.sample(board: nil, now: now, error: .notSignedIn)
     }
 

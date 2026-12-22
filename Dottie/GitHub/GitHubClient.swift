@@ -8,10 +8,10 @@ nonisolated struct Fetched<Payload: Sendable>: Sendable {
 
 nonisolated struct GitHubClient: Sendable {
     struct Repository {
-        var owner: String
-        var name: String
+        fileprivate var owner: String
+        fileprivate var name: String
 
-        init?(_ nameWithOwner: String) {
+        fileprivate init?(_ nameWithOwner: String) {
             let parts = nameWithOwner.split(separator: "/", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { return nil }
             owner = parts[0]

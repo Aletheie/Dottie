@@ -203,12 +203,12 @@ private struct SettingsNote: View {
 #if DEBUG
 #Preview("Settings") {
     SettingsView()
-        .environment(PreviewData.model())
+        .environment(PreviewData.makeModel())
 }
 
 #Preview("Lists pane") {
     ListSettings()
-        .environment(PreviewData.model())
+        .environment(PreviewData.makeModel())
         .frame(width: 480)
 }
 #endif

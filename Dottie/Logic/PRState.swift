@@ -5,9 +5,9 @@ nonisolated struct PRState: Hashable, Sendable {
     /// More than one when the user holds the pull request back for a second approval.
     var approvalsWanted: Int
     var hasPassingChecks: Bool
-    var hasFailingChecks: Bool
+    private var hasFailingChecks: Bool
     var hasPendingChecks: Bool
-    var hasConflicts: Bool
+    private var hasConflicts: Bool
     var unresolvedThreadCount: Int
     var openCommentCount: Int
     var commenters: [String]
@@ -15,7 +15,7 @@ nonisolated struct PRState: Hashable, Sendable {
     var reviewers: [String]
     var isReviewed: Bool
     var isInMergeQueue: Bool
-    var isBlocked: Bool
+    private var isBlocked: Bool
     var isBehind: Bool
 
     init(_ pr: PullRequestNode, feedback: Feedback? = nil, approvalsWanted: Int = 1) {

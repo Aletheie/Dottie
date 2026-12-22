@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import UserNotifications
 
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {

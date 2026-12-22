@@ -5,7 +5,7 @@ nonisolated struct RepositoryOwner: Codable, Hashable, Sendable, Identifiable {
 
     var id: String { login.lowercased() }
 
-    var qualifier: String? {
+    fileprivate var qualifier: String? {
         // A login with any other character could add qualifiers of its own to the search.
         guard !login.isEmpty, login.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else {
             return nil

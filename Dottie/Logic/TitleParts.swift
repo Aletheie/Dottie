@@ -26,11 +26,10 @@ nonisolated struct TitleParts: Hashable, Sendable {
             prefix = prefix[..<open]
         }
 
-        let rest = whole[colon.upperBound...].trimmingCharacters(in: .whitespaces)
-        guard Self.prefixes.contains(prefix.lowercased()), !rest.isEmpty else { return }
+        guard Self.prefixes.contains(prefix.lowercased()) else { return }
 
         scope = named.flatMap { $0.isEmpty ? nil : $0 }
-        subject = Self.startingWithCapital(rest)
+        subject = Self.startingWithCapital(whole[colon.upperBound...].trimmingCharacters(in: .whitespaces))
     }
 
     /// A first word like "e2e", "iOS" or "rel=" is probably a name, so it stays as it is.

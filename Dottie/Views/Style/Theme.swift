@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 // The window is black and grey: ink for what is the user's to do now, grey for the rest, red only for what is late
-// or broken, the system accent on the selection. Brand colours stay in the icon, the mark and the About window.
+// or broken, the system accent on the selection and the primary button. Brand colours stay in the icon, the mark
+// and the About window.
 
 extension Color {
     static let ink = Color(nsColor: .textColor)

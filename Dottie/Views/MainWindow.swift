@@ -84,65 +84,65 @@ private func window(_ model: AppModel, width: CGFloat = 940, height: CGFloat = 6
 }
 
 #Preview("Start here") {
-    window(PreviewData.model())
+    window(PreviewData.makeModel())
 }
 
 #Preview("Notes") {
-    window(PreviewData.model(showsNotes: true), width: 1100)
+    window(PreviewData.makeModel(showsNotes: true), width: 1100)
 }
 
 #Preview("A pinned leftover") {
-    window(PreviewData.model(selectedSection: .reviewDirect, pinsLeftover: true))
+    window(PreviewData.makeModel(selectedSection: .reviewDirect, pinsLeftover: true))
 }
 
 #Preview("A list") {
-    window(PreviewData.model(selectedSection: .needsAuthor))
+    window(PreviewData.makeModel(selectedSection: .needsAuthor))
 }
 
 #Preview("Ready, with a stacked one") {
-    window(PreviewData.model(selectedSection: .ready))
+    window(PreviewData.makeModel(selectedSection: .ready))
 }
 
 #Preview("Maybe") {
-    window(PreviewData.model(selectedSection: .maybe))
+    window(PreviewData.makeModel(selectedSection: .maybe))
 }
 
 #Preview("Mentions, with a warning") {
-    window(PreviewData.model(
+    window(PreviewData.makeModel(
         warnings: ["GitHub left some parts out: Resource not accessible by personal access token"],
         selectedSection: .mentions
     ))
 }
 
 #Preview("All clear") {
-    window(PreviewData.emptyModel())
+    window(PreviewData.makeEmptyModel())
 }
 
 #Preview("Not signed in") {
-    window(PreviewData.failedModel())
+    window(PreviewData.makeFailedModel())
 }
 
 #Preview("Your reviews") {
-    window(PreviewData.model(selectedSection: .reviewDirect))
+    window(PreviewData.makeModel(selectedSection: .reviewDirect))
 }
 
 #Preview("A narrow window") {
-    window(PreviewData.model(), width: 680, height: 520)
+    window(PreviewData.makeModel(), width: 680, height: 520)
 }
 
 #Preview("The top pick, selected") {
-    window(PreviewData.model(selectsFirstItem: true))
+    window(PreviewData.makeModel(selectsFirstItem: true))
 }
 
 #Preview("With reviewers") {
-    window(PreviewData.model(selectedSection: .withReviewers))
+    window(PreviewData.makeModel(selectedSection: .withReviewers))
 }
 
 #Preview("Assigned to you") {
-    window(PreviewData.model(selectedSection: .assigned))
+    window(PreviewData.makeModel(selectedSection: .assigned))
 }
 
 #Preview("A review, selected") {
-    window(PreviewData.model(selectedSection: .reviewDirect, selectsFirstItem: true))
+    window(PreviewData.makeModel(selectedSection: .reviewDirect, selectsFirstItem: true))
 }
 #endif

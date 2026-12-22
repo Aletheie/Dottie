@@ -13,9 +13,15 @@ nonisolated struct Truncation: Codable, Hashable, Sendable {
     func note(for kind: SectionKind) -> String {
         switch kind {
         case .ready, .needsAuthor, .withReviewers, .drafts:
-            "Dottie read the \(shown) most recently updated of your \(total) open pull requests. Others may be missing here."
+            """
+            Dottie read the \(shown) most recently updated of your \(total) open pull requests. \
+            Others may be missing here.
+            """
         case .mentions:
-            "Dottie read the \(shown) most recently updated of \(total) conversations that mention you. Others may be missing here."
+            """
+            Dottie read the \(shown) most recently updated of \(total) conversations that mention you. \
+            Others may be missing here.
+            """
         // The searches behind the guesses overlap, so their sum isn't a number worth showing.
         case .maybe:
             "Dottie read only the most recently updated conversations you took part in. Others may be missing here."

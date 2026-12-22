@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 
 /// Links come from API data, so only the ones that lead to github.com over https are ever opened.
 nonisolated enum LinkOpener {

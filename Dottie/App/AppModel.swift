@@ -1,11 +1,12 @@
 import AppKit
+import Foundation
 import Observation
 
 @Observable
 final class AppModel {
     static let shared: AppModel = {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demo") { return PreviewData.model() }
+        if ProcessInfo.processInfo.arguments.contains("-demo") { return PreviewData.makeModel() }
         #endif
         return AppModel()
     }()
@@ -25,7 +26,7 @@ final class AppModel {
     private(set) var loginItemWarning: String?
     private(set) var notificationsDenied = false
     private(set) var notes: [Note] = []
-    private(set) var pins: [Pin] = [] {
+    private(set) var pins: [Pin] {
         didSet { preferences?.pins = pins }
     }
 
@@ -575,6 +576,11 @@ final class AppModel {
 
 #if DEBUG
 extension AppModel {
+    /// Notes and the board are still saved to the app's own files, so a test may only change settings on it.
+    convenience init(preferences: Preferences) {
+        self.init(client: nil, preferences: preferences)
+    }
+
     static func sample(
         board data: BoardData?,
         mentions: MentionsData? = nil,

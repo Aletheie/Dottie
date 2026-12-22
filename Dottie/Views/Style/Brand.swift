@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import SwiftUI
 
 extension Color {
@@ -33,15 +34,15 @@ private nonisolated struct MarkGeometry {
 
 struct DottieMark: View {
     struct Palette {
-        let dot: AnyShapeStyle
-        let spot: AnyShapeStyle
+        fileprivate let dot: AnyShapeStyle
+        fileprivate let spot: AnyShapeStyle
 
         private init(dot: some ShapeStyle, spot: some ShapeStyle) {
             self.dot = AnyShapeStyle(dot)
             self.spot = AnyShapeStyle(spot)
         }
 
-        static let brand = Palette(dot: Color.brandInk, spot: Color.brandSpot)
+        fileprivate static let brand = Palette(dot: Color.brandInk, spot: Color.brandSpot)
         static let onBrandBackground = Palette(dot: Color.white, spot: Color.brandBackgroundSpot)
         static let quiet = Palette(dot: .quaternary, spot: .tertiary)
     }

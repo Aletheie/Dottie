@@ -124,7 +124,7 @@ nonisolated struct Commit: Codable, Sendable {
     var author: CommitAuthor?
     var parents: ParentCount?
 
-    var isMerge: Bool { (parents?.totalCount ?? 1) > 1 }
+    fileprivate var isMerge: Bool { (parents?.totalCount ?? 1) > 1 }
 }
 
 nonisolated struct CommitNode: Codable, Sendable {

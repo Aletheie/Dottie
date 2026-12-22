@@ -49,12 +49,26 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
     var hint: String? {
         switch self {
         case .start, .drafts, .assigned: nil
-        case .reviewDirect: "Someone asked you directly, or an open release has your changes in it. Release branches first, then the longest wait."
+        case .reviewDirect:
+            """
+            Someone asked you directly, or an open release has your changes in it. \
+            Release branches first, then the longest wait.
+            """
         case .mentions: "Someone mentioned you and you haven't commented, reviewed or reacted since."
-        case .ready: "Approved, with no failing checks, no conflicts and no review comments left to answer. A stacked PR waits for the one it builds on. Right-click one to hold it back for a second approval."
+        case .ready:
+            """
+            Approved, with no failing checks, no conflicts and no review comments left to answer. \
+            A stacked PR waits for the one it builds on. \
+            Right-click one to hold it back for a second approval.
+            """
         case .needsAuthor: "Changes requested, failing checks, conflicts, or review comments you haven't answered."
         case .reviewTeam: "The request went to a team you're on. Anyone on it can take it."
-        case .maybe: "Dottie isn't sure about these: an approval that came with a note, or something that happened after your review or comment. Hide the ones that don't need you."
+        case .maybe:
+            """
+            Dottie isn't sure about these: an approval that came with a note, \
+            or something that happened after your review or comment. \
+            Hide the ones that don't need you.
+            """
         case .withReviewers: "Waiting for a review or for checks to finish. Longest idle on top."
         case .created: "Not counting the ones also assigned to you."
         }
