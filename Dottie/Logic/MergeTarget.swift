@@ -2,13 +2,13 @@ nonisolated enum MergeTarget: Hashable, Sendable {
     case standard
     case intoRelease(String)
     /// It comes out of a high-priority branch: the release itself, on its way out.
-    case fromRelease(String)
+    case fromRelease
     case stacked(on: Int)
     case branch(String)
 
     init(_ pr: PullRequestNode, priorityBranchPrefix prefix: String) {
-        if let head = pr.headRefName, PriorityBranch.matches(head, prefix: prefix) {
-            self = .fromRelease(head)
+        if PriorityBranch.matches(pr.headRefName, prefix: prefix) {
+            self = .fromRelease
             return
         }
         // Without both names there is nothing to compare, so nothing to say.

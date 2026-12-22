@@ -1,5 +1,3 @@
-import Foundation
-
 nonisolated enum GraphQLDocuments {
     static let board = """
     fragment Core on PullRequest {

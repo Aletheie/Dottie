@@ -183,6 +183,7 @@ nonisolated struct TimelineNode: Codable, Sendable {
 /// What a pull request, an issue and a conversation share, with one fallback each
 /// for the fields GitHub can leave out.
 nonisolated protocol ListedNode {
+    var id: String? { get }
     var number: Int? { get }
     var title: String? { get }
     var url: String? { get }
@@ -192,6 +193,7 @@ nonisolated protocol ListedNode {
 }
 
 nonisolated extension ListedNode {
+    var shownID: String { id ?? "" }
     var shownTitle: String { title ?? "Untitled" }
     var shownNumber: Int { number ?? 0 }
     var repoName: String { repository?.nameWithOwner ?? "" }
@@ -254,7 +256,6 @@ nonisolated struct IssueNode: Codable, Sendable, ListedNode {
 }
 
 nonisolated struct ConversationNode: Codable, Sendable, ListedNode {
-    var typename: String?
     var id: String?
     var number: Int?
     var title: String?
@@ -268,12 +269,6 @@ nonisolated struct ConversationNode: Codable, Sendable, ListedNode {
     var comments: Connection<CommentNode>?
     var reviews: Connection<CommentNode>?
     var reviewThreads: Connection<ThreadNode>?
-
-    enum CodingKeys: String, CodingKey {
-        case typename = "__typename"
-        case id, number, title, url, createdAt, updatedAt, body, repository, author
-        case reactionGroups, comments, reviews, reviewThreads
-    }
 }
 
 nonisolated struct BoardData: Codable, Sendable {
@@ -308,7 +303,6 @@ nonisolated struct ReleaseBranch: Codable, Sendable {
 typealias ReleasesData = [String: ReleaseRepository?]
 
 nonisolated struct MentionsData: Codable, Sendable {
-    var viewer: UserRef?
     var prs: SearchResult<ConversationNode>?
     var issues: SearchResult<ConversationNode>?
 }

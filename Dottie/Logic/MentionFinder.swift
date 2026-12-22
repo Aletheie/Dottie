@@ -1,24 +1,5 @@
 import Foundation
 
-nonisolated struct MentionHit: Codable, Hashable, Sendable {
-    var nodeID: String
-    var title: String
-    var repo: String
-    var number: Int
-    var updatedAt: Date?
-    var since: Date
-    var url: String?
-    var who: String
-    var quote: String
-    var count: Int
-}
-
-/// Kept between refreshes and in the cache. Of a comment it keeps a short excerpt, never the whole body.
-nonisolated struct MentionsResult: Codable, Hashable, Sendable {
-    var hits: [MentionHit] = []
-    var truncation: Truncation?
-}
-
 nonisolated enum MentionFinder {
     private struct Event {
         var author: String?
@@ -42,14 +23,10 @@ nonisolated enum MentionFinder {
     }
 
     static func hits(in nodes: [ConversationNode], me: String) -> [MentionHit] {
-        var seen = Set<String>()
-        return nodes.compactMap { node in
-            guard let id = node.id, seen.insert(id).inserted else { return nil }
-            return hit(in: node, id: id, me: me)
-        }
+        nodes.uniqued(by: \.id).compactMap { hit(in: $0, me: me) }
     }
 
-    private static func hit(in node: ConversationNode, id: String, me: String) -> MentionHit? {
+    private static func hit(in node: ConversationNode, me: String) -> MentionHit? {
         let events = events(of: node)
         let myLatest = events.filter { Login.isSame($0.author, as: me) }.map(\.time).max()
 
@@ -65,7 +42,7 @@ nonisolated enum MentionFinder {
 
         guard let oldest = unanswered.first, let newest = unanswered.last else { return nil }
         return MentionHit(
-            nodeID: id,
+            nodeID: node.shownID,
             title: node.shownTitle,
             repo: node.repoName,
             number: node.shownNumber,

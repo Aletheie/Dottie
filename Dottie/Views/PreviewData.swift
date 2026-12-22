@@ -236,10 +236,8 @@ enum PreviewData {
     }()
 
     static let mentions = MentionsData(
-        viewer: UserRef(login: me),
         prs: SearchResult([
             ConversationNode(
-                typename: "PullRequest",
                 id: "PR420",
                 number: 420,
                 title: "Drop the legacy cart endpoint",

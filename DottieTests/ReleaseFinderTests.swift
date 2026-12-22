@@ -48,7 +48,7 @@ struct ReleaseFinderTests {
         #expect(item.labelTexts == ["release", "your changes are in it"])
         #expect(item.carriesMyChanges)
         #expect(board.item(withID: "OLD")?.carriesMyChanges == false)
-        #expect(item.target == .fromRelease("release/v2.8.0"))
+        #expect(item.target == .fromRelease)
         #expect(item.since == Fixtures.ago(hours: 3))
         #expect(Notifier.message(for: [item]) == "A release with your changes: \(item.title) (acme/app #90).")
 
@@ -109,7 +109,8 @@ struct ReleaseFinderTests {
         #expect(ReleaseFinder.repositories(from: followUps) == ["acme/api", "Acme/App", "acme/site"])
 
         followUps.merged = SearchResult((1...9).map { node("acme/r\($0)") })
-        #expect(ReleaseFinder.repositories(from: followUps).count == GraphQLDocuments.releaseRepositoryLimit)
+        let asked = GitHubClient.repositoriesToAsk(from: ReleaseFinder.repositories(from: followUps))
+        #expect(asked.count == GraphQLDocuments.releaseRepositoryLimit)
     }
 
     @Test func answerKeepsOnlyBranchesThatStartWithThePrefix() throws {

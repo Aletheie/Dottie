@@ -1,22 +1,7 @@
 import Foundation
 
-/// Something that may be waiting on the user. GitHub doesn't say so anywhere;
+/// GitHub doesn't say anywhere that something may be waiting on the user.
 /// Dottie infers it from who did what last, so it can be wrong.
-nonisolated struct FollowUp: Hashable, Sendable {
-    var nodeID: String
-    var title: String
-    var url: URL?
-    var repo: String
-    var number: Int
-    var author: String
-    var updatedAt: Date?
-    /// When the thing that may need an answer happened.
-    var since: Date
-    var reason: String
-    /// What the other person wrote, where Dottie read it.
-    var quote: String?
-}
-
 nonisolated enum FollowUpFinder {
     /// Past this age a follow-up is history, not something waiting.
     static let staleAfter = 30 * Age.day
@@ -31,22 +16,22 @@ nonisolated enum FollowUpFinder {
         excluding covered: Set<String>,
         me: String,
         now: Date
-    ) -> [FollowUp] {
+    ) -> [BoardItem] {
         guard !me.isEmpty else { return [] }
         var seen = covered
-        var found: [FollowUp] = []
+        var found: [BoardItem] = []
 
         for (pr, feedback) in mine {
             guard let id = pr.id, seen.insert(id).inserted else { continue }
-            if let followUp = followUp(onMine: pr, feedback: feedback, id: id) { found.append(followUp) }
+            if let followUp = followUp(onMine: pr, feedback: feedback) { found.append(followUp) }
         }
         for pr in (data.reviewed?.items ?? []) + (data.involved?.items ?? []) {
-            guard let id = pr.id, !id.isEmpty, seen.insert(id).inserted else { continue }
-            if let followUp = followUp(onOthers: pr, id: id, me: me) { found.append(followUp) }
+            guard let id = pr.id, seen.insert(id).inserted else { continue }
+            if let followUp = followUp(onOthers: pr, me: me) { found.append(followUp) }
         }
         for issue in data.talked?.items ?? [] {
-            guard let id = issue.id, !id.isEmpty, seen.insert(id).inserted else { continue }
-            if let followUp = followUp(onIssue: issue, id: id, me: me) { found.append(followUp) }
+            guard let id = issue.id, seen.insert(id).inserted else { continue }
+            if let followUp = followUp(onIssue: issue, me: me) { found.append(followUp) }
         }
 
         return found.filter { now.timeIntervalSince($0.since) < staleAfter }
@@ -54,7 +39,7 @@ nonisolated enum FollowUpFinder {
 
     /// The user's own pull request: an approval that asks for something, or a person's
     /// comment, since the user's last change or reply.
-    private static func followUp(onMine pr: PullRequestNode, feedback: Feedback, id: String) -> FollowUp? {
+    private static func followUp(onMine pr: PullRequestNode, feedback: Feedback) -> BoardItem? {
         guard let oldest = feedback.remarks.first, let newest = feedback.remarks.last else { return nil }
         let told = feedback.approvalNote ?? newest
 
@@ -66,21 +51,21 @@ nonisolated enum FollowUpFinder {
         } else {
             reason = "\(feedback.remarks.count) comments came after your last change."
         }
-        var followUp = followUp(for: pr, id: id, since: oldest.date, reason: reason)
+        var followUp = followUp(for: pr, since: oldest.date, reason: reason)
         followUp.quote = told.text
         return followUp
     }
 
-    private static func followUp(onOthers pr: PullRequestNode, id: String, me: String) -> FollowUp? {
+    private static func followUp(onOthers pr: PullRequestNode, me: String) -> BoardItem? {
         let review = pr.viewerLatestReview
 
         if pr.isDraft != true, let reviewedAt = review?.submittedAt,
            let lastCommit = pr.lastChange, lastCommit > reviewedAt {
             if review?.state == .changesRequested {
-                return followUp(for: pr, id: id, since: lastCommit, reason: "New commits since you requested changes.")
+                return followUp(for: pr, since: lastCommit, reason: "New commits since you requested changes.")
             }
             if review?.state == .dismissed {
-                return followUp(for: pr, id: id, since: lastCommit, reason: "New commits since your review, which was dismissed.")
+                return followUp(for: pr, since: lastCommit, reason: "New commits since your review, which was dismissed.")
             }
         }
         // After an approval, what follows is rarely a question back.
@@ -96,16 +81,16 @@ nonisolated enum FollowUpFinder {
             let reason = replies.count == 1
                 ? "1 reply to a review comment of yours."
                 : "\(replies.count) replies to your review comments."
-            return followUp(for: pr, id: id, since: since, reason: reason)
+            return followUp(for: pr, since: since, reason: reason)
         }
 
         guard let after = remarksAfterMine(pr.comments?.items ?? [], me: me) else { return nil }
-        return followUp(for: pr, id: id, since: after.since, reason: after.reason)
+        return followUp(for: pr, since: after.since, reason: after.reason)
     }
 
-    private static func followUp(onIssue issue: IssueNode, id: String, me: String) -> FollowUp? {
+    private static func followUp(onIssue issue: IssueNode, me: String) -> BoardItem? {
         guard let after = remarksAfterMine(issue.comments?.items ?? [], me: me) else { return nil }
-        return followUp(for: issue, id: id, since: after.since, reason: after.reason)
+        return followUp(for: issue, since: after.since, reason: after.reason)
     }
 
     private static func remarksAfterMine(_ comments: [ActivityNode], me: String) -> (since: Date, reason: String)? {
@@ -122,16 +107,17 @@ nonisolated enum FollowUpFinder {
 
     // MARK: - Helpers
 
-    static func followUp(for node: some ListedNode, id: String, since: Date, reason: String) -> FollowUp {
-        FollowUp(
-            nodeID: id,
+    static func followUp(for node: some ListedNode, since: Date, reason: String) -> BoardItem {
+        BoardItem(
+            id: node.shownID + HiddenItems.maybeSuffix,
+            kind: .maybe,
             title: node.shownTitle,
             url: node.link,
             repo: node.repoName,
             number: node.shownNumber,
             author: node.authorLogin,
-            updatedAt: node.updatedAt,
             since: since,
+            updatedAt: node.updatedAt,
             reason: reason
         )
     }

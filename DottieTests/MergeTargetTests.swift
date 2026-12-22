@@ -47,13 +47,13 @@ struct MergeTargetTests {
 
     @Test func pullRequestOutOfAReleaseBranchIsTheRelease() {
         let release = Fixtures.pr("P", number: 1, head: "release/v2.8.0", base: "production")
-        #expect(target(release) == .fromRelease("release/v2.8.0"))
+        #expect(target(release) == .fromRelease)
         #expect(target(release).isRelease)
         #expect(target(release).label(readyToMerge: false) == "release")
         // Known even when GitHub leaves the default branch out.
         var bare = release
         bare.repository = RepositoryRef(nameWithOwner: "acme/app")
-        #expect(target(bare) == .fromRelease("release/v2.8.0"))
+        #expect(target(bare) == .fromRelease)
     }
 
     @Test func theBranchIsWhateverTheUserSetUp() {

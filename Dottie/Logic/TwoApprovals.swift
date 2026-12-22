@@ -1,5 +1,3 @@
-import Foundation
-
 /// The user's own pull requests they marked to hold back until a second approval.
 nonisolated enum TwoApprovals {
     /// Forgets the ones that are no longer open. Keeps them all when this refresh

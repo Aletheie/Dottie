@@ -12,27 +12,22 @@ nonisolated struct SearchQueries: Hashable, Sendable {
     var merged: String
 
     init(scope: OwnerScope = .all) {
-        let qualifiers = scope.qualifiers
-        func scoped(_ query: String) -> String {
-            guard !qualifiers.isEmpty else { return query }
-            var words = query.split(separator: " ").map(String.init)
-            let position = words.firstIndex { $0.hasPrefix("sort:") } ?? words.endIndex
-            words.insert(contentsOf: qualifiers, at: position)
-            return words.joined(separator: " ")
+        func scoped(_ terms: String) -> String {
+            ([terms, "archived:false"] + scope.qualifiers + ["sort:updated-desc"]).joined(separator: " ")
         }
 
-        direct = scoped("is:open is:pr user-review-requested:@me archived:false sort:updated-desc")
-        anyone = scoped("is:open is:pr review-requested:@me archived:false sort:updated-desc")
-        mine = scoped("is:open is:pr author:@me archived:false sort:updated-desc")
-        assigned = scoped("is:open is:issue assignee:@me archived:false sort:updated-desc")
-        created = scoped("is:open is:issue author:@me archived:false sort:updated-desc")
+        direct = scoped("is:open is:pr user-review-requested:@me")
+        anyone = scoped("is:open is:pr review-requested:@me")
+        mine = scoped("is:open is:pr author:@me")
+        assigned = scoped("is:open is:issue assignee:@me")
+        created = scoped("is:open is:issue author:@me")
         // Mentions are searched twice: a search without `is:pr` or `is:issue`
         // silently returns nothing for fine-grained tokens.
-        mentionsInPullRequests = scoped("is:open is:pr mentions:@me archived:false sort:updated-desc")
-        mentionsInIssues = scoped("is:open is:issue mentions:@me archived:false sort:updated-desc")
-        reviewed = scoped("is:open is:pr reviewed-by:@me -author:@me archived:false sort:updated-desc")
-        involved = scoped("is:open is:pr involves:@me -author:@me archived:false sort:updated-desc")
-        talked = scoped("is:open is:issue commenter:@me -author:@me -assignee:@me archived:false sort:updated-desc")
-        merged = scoped("is:pr is:merged author:@me archived:false sort:updated-desc")
+        mentionsInPullRequests = scoped("is:open is:pr mentions:@me")
+        mentionsInIssues = scoped("is:open is:issue mentions:@me")
+        reviewed = scoped("is:open is:pr reviewed-by:@me -author:@me")
+        involved = scoped("is:open is:pr involves:@me -author:@me")
+        talked = scoped("is:open is:issue commenter:@me -author:@me -assignee:@me")
+        merged = scoped("is:pr is:merged author:@me")
     }
 }

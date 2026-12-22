@@ -43,7 +43,7 @@ nonisolated struct TitleParts: Hashable, Sendable {
     }
 }
 
-extension BoardItem {
+nonisolated extension BoardItem {
     var titleParts: TitleParts { TitleParts(title) }
 
     var origin: String {

@@ -1,5 +1,3 @@
-import Foundation
-
 nonisolated enum GitHubError: Error, Hashable, Sendable {
     case cliMissing
     case notSignedIn

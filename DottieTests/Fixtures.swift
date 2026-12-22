@@ -258,7 +258,6 @@ enum Fixtures {
         threads: [ThreadNode] = []
     ) -> ConversationNode {
         ConversationNode(
-            typename: isPullRequest ? "PullRequest" : "Issue",
             id: id,
             number: number,
             title: "Thread \(id)",
@@ -324,9 +323,8 @@ enum Fixtures {
 
     static func mentionsData(_ nodes: [ConversationNode] = conversationNodes) -> MentionsData {
         MentionsData(
-            viewer: UserRef(login: me),
-            prs: SearchResult(nodes.filter { $0.typename == "PullRequest" }),
-            issues: SearchResult(nodes.filter { $0.typename != "PullRequest" })
+            prs: SearchResult(nodes.filter { $0.reviews != nil }),
+            issues: SearchResult(nodes.filter { $0.reviews == nil })
         )
     }
 
@@ -353,7 +351,7 @@ extension BoardBuilder {
         now: Date,
         hideStamps: [String: Date] = [:]
     ) -> Board {
-        let me = data.viewer?.login ?? mentions?.viewer?.login ?? ""
+        let me = data.viewer?.login ?? ""
         let found = mentions.map { MentionFinder.result(in: $0, me: me) } ?? MentionsResult()
         return build(
             board: data,

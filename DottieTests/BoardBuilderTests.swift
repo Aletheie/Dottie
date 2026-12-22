@@ -114,7 +114,12 @@ struct BoardSectionTests {
 
     @Test func reviewWithoutRequestEventsCountsFromCreation() {
         let pr = Fixtures.pr("R", number: 22, author: "carol", created: Fixtures.ago(days: 6))
-        #expect(BoardBuilder.requestDate(of: pr, me: Fixtures.me) == Fixtures.ago(days: 6))
+        let itemBuilder = ItemBuilder(
+            me: Fixtures.me,
+            now: Fixtures.now,
+            priorityBranchPrefix: PriorityBranch.defaultPrefix
+        )
+        #expect(itemBuilder.requestDate(of: pr) == Fixtures.ago(days: 6))
     }
 
     @Test func draftReviewIsLabelledAndNotLate() throws {

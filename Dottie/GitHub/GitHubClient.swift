@@ -66,18 +66,22 @@ nonisolated struct GitHubClient: Sendable {
     }
 
     func releases(in repositories: [String], prefix: String) async throws(GitHubError) -> Fetched<ReleasesData> {
-        let names = repositories
-            .map { $0.split(separator: "/", maxSplits: 1).map(String.init) }
-            .filter { $0.count == 2 }
-            .prefix(GraphQLDocuments.releaseRepositoryLimit)
-        guard !names.isEmpty, !prefix.isEmpty else { return Fetched(data: [:]) }
+        let asked = Self.repositoriesToAsk(from: repositories)
+        guard !asked.isEmpty, !prefix.isEmpty else { return Fetched(data: [:]) }
 
         var variables: [String: Variable] = ["prefix": .string(prefix)]
-        for (index, name) in names.enumerated() {
-            variables["o\(index)"] = .string(name[0])
-            variables["n\(index)"] = .string(name[1])
+        for (index, repository) in asked.enumerated() {
+            variables["o\(index)"] = .string(repository.owner)
+            variables["n\(index)"] = .string(repository.name)
         }
-        return try await send(GraphQLDocuments.releases(repositories: names.count), variables: variables)
+        return try await send(GraphQLDocuments.releases(repositories: asked.count), variables: variables)
+    }
+
+    static func repositoriesToAsk(from repositories: [String]) -> [(owner: String, name: String)] {
+        let parts = repositories
+            .map { $0.split(separator: "/", maxSplits: 1).map(String.init) }
+            .filter { $0.count == 2 }
+        return parts.prefix(GraphQLDocuments.releaseRepositoryLimit).map { (owner: $0[0], name: $0[1]) }
     }
 
     func owners() async throws(GitHubError) -> [RepositoryOwner] {
@@ -199,7 +203,7 @@ private nonisolated final class RedirectRefuser: NSObject, URLSessionTaskDelegat
     }
 }
 
-private nonisolated extension GitHubError {
+private extension GitHubError {
     /// A timeout or a failed query may succeed with fewer items. A sign-in problem won't,
     /// and asking again while rate limited only makes the wait longer.
     var isWorthRetryingSmaller: Bool {

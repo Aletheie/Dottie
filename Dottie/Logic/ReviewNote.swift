@@ -1,5 +1,3 @@
-import Foundation
-
 nonisolated enum ReviewNote {
     /// What a review says, as a short excerpt, or nil when it says nothing to act on.
     /// An approval is often just a sign-off ("LGTM, thanks!"), so of those only the ones
