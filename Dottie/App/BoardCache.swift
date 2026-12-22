@@ -1,12 +1,7 @@
 import Foundation
 
 nonisolated enum BoardCache {
-    static var fileURL: URL {
-        let folder = Bundle.main.bundleIdentifier ?? "Dottie"
-        return URL.cachesDirectory
-            .appending(path: folder, directoryHint: .isDirectory)
-            .appending(path: "board.json", directoryHint: .notDirectory)
-    }
+    private static var fileURL: URL { PrivateFile.url(named: "board.json", in: .cachesDirectory) }
 
     static func load(from url: URL = fileURL) -> CachedBoard? {
         guard let data = try? Data(contentsOf: url) else { return nil }
@@ -14,16 +9,8 @@ nonisolated enum BoardCache {
     }
 
     static func save(_ cache: CachedBoard, to url: URL = fileURL) {
-        let files = FileManager.default
         do {
-            try files.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700]
-            )
-            let data = try GitHubJSON.makeEncoder().encode(cache)
-            try data.write(to: url, options: .atomic)
-            try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            try PrivateFile.write(GitHubJSON.makeEncoder().encode(cache), to: url)
         } catch {
             // The cache is a convenience; without it the app just starts empty.
         }

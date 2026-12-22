@@ -30,4 +30,25 @@ nonisolated struct OwnerScope: Codable, Hashable, Sendable {
     var summary: String {
         isAll ? "All organizations" : "Only " + owners.map(\.login).joined(separator: ", ")
     }
+
+    func contains(_ owner: RepositoryOwner) -> Bool {
+        owners.contains { $0.id == owner.id }
+    }
+
+    func covers(ownerLogin: String) -> Bool {
+        isAll || owners.contains { Login.isSame($0.login, as: ownerLogin) }
+    }
+
+    func settingSelected(_ selected: Bool, for owner: RepositoryOwner) -> OwnerScope {
+        var chosen = owners.filter { $0.id != owner.id }
+        if selected { chosen.append(owner) }
+        return OwnerScope(owners: chosen)
+    }
+
+    /// Owners that are selected but no longer offered stay in the list, so they can be unselected.
+    func choices(from candidates: [RepositoryOwner]) -> [RepositoryOwner] {
+        var seen = Set<String>()
+        let unique = (candidates + owners).filter { seen.insert($0.id).inserted }
+        return unique.filter { !$0.isPersonal }.sorted { $0.id < $1.id } + unique.filter(\.isPersonal)
+    }
 }

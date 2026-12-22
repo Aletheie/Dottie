@@ -14,7 +14,6 @@ final class AppModel {
     // MARK: State the views read
 
     private(set) var board = Board.empty
-    private var lastUpdated: Date?
     private(set) var isLoading = false
     private(set) var error: GitHubError?
     private(set) var warnings: [String] = []
@@ -27,7 +26,9 @@ final class AppModel {
     private(set) var loginItemWarning: String?
     private(set) var notificationsDenied = false
     private(set) var notes: [Note] = []
-    private(set) var pins: [Pin] = []
+    private(set) var pins: [Pin] = [] {
+        didSet { preferences?.pins = pins }
+    }
 
     var selectedSection = SectionKind.start {
         didSet {
@@ -41,7 +42,7 @@ final class AppModel {
     private(set) var filterFocusRequests = 0
     private(set) var windowRequests = 0
 
-    var hasData: Bool { boardData != nil }
+    var hasData: Bool { loaded != nil }
 
     // MARK: Settings
 
@@ -70,14 +71,10 @@ final class AppModel {
             // Nothing from the previous scope may stay on screen under the new one's name,
             // be announced as new, or survive a failed request.
             knownAlertIDs = nil
-            boardData = nil
-            mentions = MentionsResult()
-            followUps = nil
-            releases = []
+            loaded = nil
             board = .empty
             error = nil
             warnings = []
-            lastUpdated = nil
             selectedItemID = nil
             updateDockBadge()
             Task { await refresh() }
@@ -88,8 +85,7 @@ final class AppModel {
         didSet {
             guard priorityBranchPrefix != oldValue else { return }
             preferences?.priorityBranchPrefix = priorityBranchPrefix
-            // The open releases found for the old name say nothing about the new one.
-            releases = []
+            loaded?.setPriorityBranch(priorityBranchPrefix)
             rebuild()
             Task { await refresh() }
         }
@@ -133,20 +129,21 @@ final class AppModel {
 
     // MARK: Internals
 
-    @ObservationIgnored private let client: GitHubClient?
-    @ObservationIgnored private let preferences: Preferences?
-    private var boardData: BoardData?
-    @ObservationIgnored private var mentions = MentionsResult()
-    @ObservationIgnored private var followUps: FollowUpsData?
-    @ObservationIgnored private var releases: [PullRequestNode] = []
-    @ObservationIgnored private var hideStamps: [String: Date] = [:]
-    @ObservationIgnored private var twoApprovalIDs: Set<String> = []
+    private let client: GitHubClient?
+    private let preferences: Preferences?
+    private var loaded: CachedBoard?
+    @ObservationIgnored private var hideStamps: [String: Date] = [:] {
+        didSet { preferences?.hideStamps = hideStamps }
+    }
+    @ObservationIgnored private var twoApprovalIDs: Set<String> = [] {
+        didSet { preferences?.twoApprovalIDs = twoApprovalIDs }
+    }
     @ObservationIgnored private var lastAttempt: Date?
     /// Direct reviews and mentions seen by the previous refresh. Nil until the first one,
     /// which only sets the baseline.
     @ObservationIgnored private var knownAlertIDs: Set<String>?
     @ObservationIgnored private var handledWindowRequests = 0
-    @ObservationIgnored private let clock: () -> Date
+    private let clock: () -> Date
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     /// Coming back to the app refreshes it, unless it asked GitHub this recently.
     private static let activationRefreshGap: TimeInterval = 5 * 60
@@ -157,12 +154,9 @@ final class AppModel {
         guard !inert else { return }
         launchesAtLogin = LoginItem.isEnabled
         notes = Notes.pruned(NotesFile.load(), now: clock())
-        if let cache = BoardCache.load(), cache.scope == scope {
-            boardData = cache.board
-            mentions = cache.mentions
-            followUps = cache.followUps
-            releases = cache.priorityBranch == priorityBranchPrefix ? cache.releases : []
-            lastUpdated = cache.savedAt
+        if var cache = BoardCache.load(), cache.scope == scope {
+            cache.setPriorityBranch(priorityBranchPrefix)
+            loaded = cache
             rebuild()
         }
     }
@@ -246,23 +240,26 @@ final class AppModel {
 
     private func load(_ requestedScope: OwnerScope, with client: GitHubClient) async {
         lastAttempt = clock()
-        let requestedPrefix = priorityBranchPrefix
-        let queries = SearchQueries(scope: requestedScope)
-        async let boardAnswer = Self.attempt { () throws(GitHubError) in try await client.board(matching: queries) }
-        async let mentionsAnswer = Self.attempt { () throws(GitHubError) in
-            try await client.mentions(matching: queries)
-        }
-        async let followUpsAnswer = Self.followUpsAndReleases(
-            from: client, matching: queries, priorityBranchPrefix: requestedPrefix
+        let answers = await BoardAnswers.fetch(
+            from: client,
+            matching: SearchQueries(scope: requestedScope),
+            priorityBranchPrefix: priorityBranchPrefix
         )
-        let (boardResult, mentionsResult, extras) = await (boardAnswer, mentionsAnswer, followUpsAnswer)
-        let (followUpsResult, releasesResult) = extras
 
         // These answers belong to a scope that's no longer selected.
         guard requestedScope == scope else { return }
 
+        apply(answers)
+        guard error == nil else { return }
+        await announceNewItems()
+        if owners.isEmpty {
+            owners = scope.choices(from: ownersFromBoard())
+        }
+    }
+
+    func apply(_ answers: BoardAnswers) {
         let fetched: Fetched<BoardData>
-        switch boardResult {
+        switch answers.board {
         case .success(let answer):
             fetched = answer
         case .failure(let failure):
@@ -271,7 +268,16 @@ final class AppModel {
             return
         }
         error = nil
-        boardData = fetched.data
+
+        var next = CachedBoard(
+            savedAt: clock(),
+            scope: scope,
+            board: fetched.data,
+            mentions: loaded?.mentions ?? MentionsResult(),
+            followUps: loaded?.followUps,
+            releases: loaded?.releases ?? [],
+            priorityBranch: priorityBranchPrefix
+        )
 
         var newWarnings: [String] = []
         func warn(leftOut warning: String?) {
@@ -282,30 +288,30 @@ final class AppModel {
         warn(leftOut: fetched.warning)
 
         var mentionsLoaded = false
-        switch mentionsResult {
+        switch answers.mentions {
         case .success(let found):
             mentionsLoaded = true
-            mentions = MentionFinder.result(in: found.data, me: fetched.data.viewer?.login ?? "")
+            next.mentions = MentionFinder.result(in: found.data, me: fetched.data.viewer?.login ?? "")
             warn(leftOut: found.warning)
         case .failure(let failure):
             newWarnings.append("Couldn't load mentions (\(failure.shortReason)). Showing the last known state.")
         }
 
         var followUpsLoaded = false
-        switch followUpsResult {
+        switch answers.followUps {
         case .success(let found):
             followUpsLoaded = true
-            followUps = found.data
+            next.followUps = found.data
             warn(leftOut: found.warning)
         case .failure(let failure):
             newWarnings.append("Couldn't check for follow-ups (\(failure.shortReason)). Showing the last known state.")
         }
 
         // Releases found for a prefix that changed meanwhile are dropped; the next load asks again.
-        if requestedPrefix == priorityBranchPrefix {
-            switch releasesResult {
+        if answers.priorityBranchPrefix == priorityBranchPrefix {
+            switch answers.releases {
             case .success(let found)?:
-                releases = found
+                next.releases = found
             case .failure(let failure)?:
                 newWarnings.append("Couldn't check for open releases (\(failure.shortReason)). Showing the last known state.")
             case nil:
@@ -314,9 +320,13 @@ final class AppModel {
         }
 
         warnings = newWarnings
-        lastUpdated = clock()
+        loaded = next
         rebuild()
+        pruneRememberedItems(against: next.board, mentionsLoaded: mentionsLoaded, followUpsLoaded: followUpsLoaded)
+        if preferences != nil { BoardCache.save(next) }
+    }
 
+    private func pruneRememberedItems(against data: BoardData, mentionsLoaded: Bool, followUpsLoaded: Bool) {
         let kept = HiddenItems.pruned(
             hideStamps,
             board: board,
@@ -324,81 +334,25 @@ final class AppModel {
             mentionsLoaded: mentionsLoaded,
             followUpsLoaded: followUpsLoaded
         )
-        if kept != hideStamps {
-            hideStamps = kept
-            preferences?.hideStamps = kept
-        }
-        let stillOpen = TwoApprovals.pruned(twoApprovalIDs, board: fetched.data, scopeIsAll: scope.isAll)
-        if stillOpen != twoApprovalIDs {
-            twoApprovalIDs = stillOpen
-            preferences?.twoApprovalIDs = stillOpen
-        }
-
-        BoardCache.save(CachedBoard(
-            savedAt: clock(),
-            scope: scope,
-            board: fetched.data,
-            mentions: mentions,
-            followUps: followUps,
-            releases: releases,
-            priorityBranch: priorityBranchPrefix
-        ))
-        await announceNewItems()
-        if owners.isEmpty {
-            owners = merged(ownersFromBoard())
-        }
-    }
-
-    /// Callers spell out `throws(GitHubError)` on the closure: Swift doesn't infer a closure's thrown type.
-    private nonisolated static func attempt<Value: Sendable>(
-        _ request: @Sendable () async throws(GitHubError) -> Value
-    ) async -> Result<Value, GitHubError> {
-        do throws(GitHubError) {
-            return .success(try await request())
-        } catch {
-            return .failure(error)
-        }
-    }
-
-    /// The open releases are looked up in the repositories the follow-ups name, so the two travel
-    /// together. The releases are nil when the follow-ups failed: the last known ones stay.
-    private nonisolated static func followUpsAndReleases(
-        from client: GitHubClient,
-        matching queries: SearchQueries,
-        priorityBranchPrefix: String
-    ) async -> (
-        followUps: Result<Fetched<FollowUpsData>, GitHubError>,
-        releases: Result<[PullRequestNode], GitHubError>?
-    ) {
-        let followUps = await attempt { () throws(GitHubError) in try await client.followUps(matching: queries) }
-        guard case .success(let found) = followUps else { return (followUps, nil) }
-
-        let repositories = priorityBranchPrefix.isEmpty ? [] : ReleaseFinder.repositories(from: found.data)
-        guard !repositories.isEmpty else { return (followUps, .success([])) }
-
-        let releases = await attempt { () throws(GitHubError) in
-            let answer = try await client.releases(in: repositories, prefix: priorityBranchPrefix)
-            return ReleaseFinder.releases(in: answer.data, prefix: priorityBranchPrefix)
-        }
-        return (followUps, releases)
+        if kept != hideStamps { hideStamps = kept }
+        let stillOpen = TwoApprovals.pruned(twoApprovalIDs, board: data, scopeIsAll: scope.isAll)
+        if stillOpen != twoApprovalIDs { twoApprovalIDs = stillOpen }
     }
 
     private func rebuild() {
         let time = clock()
         now = time
-        guard let boardData else { return }
+        guard let loaded else { return }
         let built = BoardBuilder.build(
-            board: boardData,
-            mentions: mentions,
-            followUps: followUps,
-            releases: releases,
+            board: loaded.board,
+            mentions: loaded.mentions,
+            followUps: loaded.followUps,
+            releases: loaded.releases,
             priorityBranchPrefix: priorityBranchPrefix,
             twoApprovalIDs: twoApprovalIDs,
             now: time,
             hideStamps: hideStamps,
-            pins: pins.filter { pin in
-                scope.isAll || scope.owners.contains { Login.isSame($0.login, as: pin.owner) }
-            }
+            pins: pins.filter { scope.covers(ownerLogin: $0.owner) }
         )
         // Setting an equal board would still redraw every view that reads it.
         if built != board {
@@ -462,11 +416,9 @@ final class AppModel {
             }
         }
         pins.removeAll { $0.isFor(item) }
-        preferences?.pins = pins
         // Only the pin held a kept item on its list, so taking the pin away is all it needs.
         if !item.isKeptByPin {
             hideStamps[item.id] = item.hideStamp
-            preferences?.hideStamps = hideStamps
         }
         rebuild()
     }
@@ -477,7 +429,6 @@ final class AppModel {
 
     func unhideAll() {
         hideStamps = [:]
-        preferences?.hideStamps = hideStamps
         rebuild()
     }
 
@@ -492,7 +443,6 @@ final class AppModel {
     func setPinned(_ pinned: Bool, for item: BoardItem) {
         pins.removeAll { $0.isFor(item) }
         if pinned { pins.append(Pin(item)) }
-        preferences?.pins = pins
         rebuild()
     }
 
@@ -510,33 +460,19 @@ final class AppModel {
     }
 
     func addNotes(from text: String) {
-        let time = clock()
-        setNotes(notes + Notes.points(in: text).map { Note(text: $0, createdAt: time) })
+        setNotes(Notes.adding(text, to: notes, now: clock()))
     }
 
     func setDone(_ done: Bool, for note: Note) {
-        change(note) { $0.doneAt = done ? clock() : nil }
+        setNotes(Notes.settingDone(done, for: note, in: notes, now: clock()))
     }
 
-    /// An emptied note is deleted.
     func setText(_ text: String, for note: Note) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty {
-            delete(note)
-        } else {
-            change(note) { $0.text = text }
-        }
+        setNotes(Notes.settingText(text, for: note, in: notes))
     }
 
     func delete(_ note: Note) {
-        setNotes(notes.filter { $0.id != note.id })
-    }
-
-    private func change(_ note: Note, _ edit: (inout Note) -> Void) {
-        var changed = notes
-        guard let index = changed.firstIndex(where: { $0.id == note.id }) else { return }
-        edit(&changed[index])
-        setNotes(changed)
+        setNotes(Notes.removing(note, from: notes))
     }
 
     private func removeExpiredNotes() {
@@ -571,7 +507,6 @@ final class AppModel {
         } else {
             twoApprovalIDs.remove(item.id)
         }
-        preferences?.twoApprovalIDs = twoApprovalIDs
         rebuild()
     }
 
@@ -656,7 +591,7 @@ final class AppModel {
         }
         // Without organizations in the answer, fall back on the owners seen on the board.
         let candidates = fetched.contains { !$0.isPersonal } ? fetched : ownersFromBoard() + fetched
-        owners = merged(candidates)
+        owners = scope.choices(from: candidates)
         hasLoadedOwners = true
     }
 
@@ -666,29 +601,20 @@ final class AppModel {
         }
     }
 
-    /// Owners that are selected but no longer offered stay in the list, so they can be unselected.
-    private func merged(_ candidates: [RepositoryOwner]) -> [RepositoryOwner] {
-        var seen = Set<String>()
-        let unique = (candidates + scope.owners).filter { seen.insert($0.id).inserted }
-        return unique.filter { !$0.isPersonal }.sorted { $0.id < $1.id } + unique.filter(\.isPersonal)
-    }
-
     func isSelected(_ owner: RepositoryOwner) -> Bool {
-        scope.owners.contains { $0.id == owner.id }
+        scope.contains(owner)
     }
 
     func setSelected(_ selected: Bool, for owner: RepositoryOwner) {
-        var chosen = scope.owners.filter { $0.id != owner.id }
-        if selected { chosen.append(owner) }
-        scope = OwnerScope(owners: chosen)
+        scope = scope.settingSelected(selected, for: owner)
     }
 
     // MARK: Status text
 
     var statusLine: String {
         var parts: [String] = []
-        if let lastUpdated {
-            parts.append("Updated \(Self.clockText(lastUpdated, relativeTo: now))")
+        if let loaded {
+            parts.append("Updated \(ClockTime.text(for: loaded.savedAt, relativeTo: now))")
         } else if isLoading {
             parts.append("Loading from GitHub")
         }
@@ -696,23 +622,6 @@ final class AppModel {
             parts.append(scope.summary)
         }
         return parts.joined(separator: " · ")
-    }
-
-    /// "09:41" for today, "3 Dec, 09:41" for another day.
-    nonisolated static func clockText(_ date: Date, relativeTo now: Date, calendar: Calendar = .current) -> String {
-        let time = date.formatted(Date.VerbatimFormatStyle(
-            format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-            timeZone: calendar.timeZone,
-            calendar: calendar
-        ))
-        if calendar.isDate(date, inSameDayAs: now) { return time }
-        let day = date.formatted(Date.VerbatimFormatStyle(
-            format: "\(day: .defaultDigits) \(month: .abbreviated)",
-            locale: Locale(identifier: "en_US_POSIX"),
-            timeZone: calendar.timeZone,
-            calendar: calendar
-        ))
-        return "\(day), \(time)"
     }
 }
 
@@ -735,16 +644,21 @@ extension AppModel {
         selectedSection: SectionKind = .start
     ) -> AppModel {
         let model = AppModel(client: nil, preferences: nil, clock: { now })
-        model.boardData = data
-        if let data, let mentions {
-            model.mentions = MentionFinder.result(in: mentions, me: data.viewer?.login ?? "")
+        if let data {
+            let me = data.viewer?.login ?? ""
+            model.loaded = CachedBoard(
+                savedAt: now,
+                scope: model.scope,
+                board: data,
+                mentions: mentions.map { MentionFinder.result(in: $0, me: me) } ?? MentionsResult(),
+                followUps: followUps,
+                releases: releases,
+                priorityBranch: model.priorityBranchPrefix
+            )
         }
-        model.followUps = followUps
-        model.releases = releases
         model.twoApprovalIDs = twoApprovalIDs
         model.pins = pins
         model.notes = notes
-        model.lastUpdated = data == nil ? nil : now
         model.error = error
         model.warnings = warnings
         model.selectedSection = selectedSection

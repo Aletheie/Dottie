@@ -9,6 +9,12 @@ nonisolated struct CachedBoard: Codable, Sendable {
     var mentions: MentionsResult
     var followUps: FollowUpsData?
     var releases: [PullRequestNode]
-    /// The prefix the releases were found for; under another one they'd be the wrong branches.
     var priorityBranch: String
+
+    /// Releases found for another prefix would be the wrong branches.
+    mutating func setPriorityBranch(_ prefix: String) {
+        guard prefix != priorityBranch else { return }
+        priorityBranch = prefix
+        releases = []
+    }
 }

@@ -10,6 +10,31 @@ nonisolated enum Notes {
         }
     }
 
+    static func adding(_ text: String, to notes: [Note], now: Date) -> [Note] {
+        notes + points(in: text).map { Note(text: $0, createdAt: now) }
+    }
+
+    static func settingDone(_ done: Bool, for note: Note, in notes: [Note], now: Date) -> [Note] {
+        editing(note, in: notes) { $0.doneAt = done ? now : nil }
+    }
+
+    static func settingText(_ text: String, for note: Note, in notes: [Note]) -> [Note] {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return removing(note, from: notes) }
+        return editing(note, in: notes) { $0.text = text }
+    }
+
+    static func removing(_ note: Note, from notes: [Note]) -> [Note] {
+        notes.filter { $0.id != note.id }
+    }
+
+    private static func editing(_ note: Note, in notes: [Note], _ edit: (inout Note) -> Void) -> [Note] {
+        guard let index = notes.firstIndex(where: { $0.id == note.id }) else { return notes }
+        var changed = notes
+        edit(&changed[index])
+        return changed
+    }
+
     /// A line without a marker continues the point above it, so a point may wrap,
     /// and its number may stand alone on the line before the text.
     /// Text with no markers at all is one point per line.

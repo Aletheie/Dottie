@@ -2,29 +2,6 @@ import Foundation
 import Testing
 @testable import Dottie
 
-@Suite("Status line")
-struct StatusLineTests {
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Prague")!
-        return calendar
-    }
-
-    private func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
-    }
-
-    @Test func todayShowsTheTimeOnly() {
-        #expect(AppModel.clockText(date(4, 9, 5), relativeTo: date(4, 18, 0), calendar: calendar) == "09:05")
-        #expect(AppModel.clockText(date(4, 0, 0), relativeTo: date(4, 18, 0), calendar: calendar) == "00:00")
-        #expect(AppModel.clockText(date(4, 17, 41), relativeTo: date(4, 18, 0), calendar: calendar) == "17:41")
-    }
-
-    @Test func anotherDayShowsTheDateToo() {
-        #expect(AppModel.clockText(date(3, 17, 41), relativeTo: date(4, 8, 0), calendar: calendar) == "3 Dec, 17:41")
-    }
-}
-
 @Suite("Window state")
 @MainActor
 struct WindowStateTests {
@@ -37,7 +14,7 @@ struct WindowStateTests {
         #expect(model.board == Fixtures.board())
         #expect(model.selectedSection == .start)
         #expect(model.visibleItems.map(\.id) == Fixtures.board().picks.map(\.id))
-        #expect(model.statusLine == "Updated \(AppModel.clockText(Fixtures.now, relativeTo: Fixtures.now))")
+        #expect(model.statusLine == "Updated \(ClockTime.text(for: Fixtures.now, relativeTo: Fixtures.now))")
     }
 
     @Test func withoutDataThereIsNothingToShow() {
