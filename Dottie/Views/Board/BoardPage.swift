@@ -18,7 +18,7 @@ struct BoardPage<Content: View>: View {
     @FocusState private var isFocused: Bool
     @State private var width: CGFloat = 0
 
-    init(runs: [CardRun], emptyText: String, @ViewBuilder content: () -> Content) {
+    init(runs: [CardRun], emptyText: String, @ContentBuilder content: () -> Content) {
         self.runs = runs
         self.emptyText = emptyText
         self.content = content()
@@ -104,34 +104,18 @@ struct BoardPage<Content: View>: View {
     }
 }
 
-struct PageNote: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 2)
-    }
-}
-
 struct CardGroup<Cards: View>: View {
     private let title: String
     private let cards: Cards
 
-    init(title: String, @ViewBuilder cards: () -> Cards) {
+    init(title: String, @ContentBuilder cards: () -> Cards) {
         self.title = title
         self.cards = cards()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(title)
-                .font(.system(.headline, design: .rounded))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 2)
-                .accessibilityAddTraits(.isHeader)
+            GroupHeading(title: title)
             CardGrid {
                 cards
             }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// A suggestion on the start page, with its place in the order as a number in dots.
@@ -123,7 +124,7 @@ struct ItemRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .modifier(SelectableCard(item: item, radius: 12))
+        .modifier(SelectableCard(item: item, radius: CornerRadius.row))
     }
 }
 
@@ -159,7 +160,7 @@ private struct VerbLink: View {
 /// What every item card shares: the surface, selecting and opening it, and its menu.
 private struct SelectableCard: ViewModifier {
     let item: BoardItem
-    var radius: CGFloat = 14
+    var radius: CGFloat = CornerRadius.card
 
     @Environment(AppModel.self) private var model
     @State private var isHovered = false
@@ -172,8 +173,7 @@ private struct SelectableCard: ViewModifier {
             // CardGrid makes the cards of a row equally tall; the content stays at the top.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .cardFace(radius: radius, isSelected: isSelected, isHovered: isHovered)
-            .onHover { isHovered = $0 }
-            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .hoverFeedback($isHovered)
             .onTapGesture {
                 click()
             }

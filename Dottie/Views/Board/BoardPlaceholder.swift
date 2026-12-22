@@ -14,7 +14,7 @@ struct BoardPlaceholder<Actions: View>: View {
     private let mark: Mark
     private let actions: Actions
 
-    init(title: String, detail: String? = nil, mark: Mark = .empty, @ViewBuilder actions: () -> Actions) {
+    init(title: String, detail: String? = nil, mark: Mark = .empty, @ContentBuilder actions: () -> Actions) {
         self.title = title
         self.detail = detail
         self.mark = mark

@@ -1,7 +1,12 @@
 import SwiftUI
 
+enum CornerRadius {
+    static let card: CGFloat = 14
+    static let row: CGFloat = 12
+}
+
 extension View {
-    func cardFace(radius: CGFloat = 14, isSelected: Bool = false, isHovered: Bool = false) -> some View {
+    func cardFace(radius: CGFloat = CornerRadius.card, isSelected: Bool = false, isHovered: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let edge = isSelected
             ? AnyShapeStyle(Color.accentColor)

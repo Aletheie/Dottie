@@ -24,7 +24,7 @@ nonisolated struct MarkGeometry {
     ///   - inset: Room left around the mark, for a stroke.
     ///   - gap: The space between the two dots, as a share of the large one's radius.
     ///     Small renderings need a wider one to keep the dots apart.
-    init(side: CGFloat, inset: CGFloat = 0, gap: CGFloat = 0.115) {
+    init(side: CGFloat, inset: CGFloat, gap: CGFloat) {
         let radius = side / 2 - inset
         let center = CGPoint(x: side / 2, y: side / 2)
         let spotRadius = radius * 0.30
@@ -93,7 +93,7 @@ struct DottieMark: View {
 // MARK: - The name
 
 struct Wordmark: View {
-    var size: CGFloat = 28
+    let size: CGFloat
 
     var body: some View {
         HStack(spacing: 0) {

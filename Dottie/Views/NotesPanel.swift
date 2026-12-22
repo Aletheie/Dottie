@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The user's own notes as a list to tick off. A pasted list becomes one line per point.
@@ -12,7 +13,7 @@ struct NotesPanel: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(alignment: .center) {
-                        PanelHeading(title: "Notes")
+                        GroupHeading(title: "Notes")
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !open.isEmpty {
                             Text("\(open.count) open")
@@ -32,7 +33,7 @@ struct NotesPanel: View {
 
                 if !done.isEmpty {
                     VStack(alignment: .leading, spacing: 9) {
-                        PanelHeading(title: "Done")
+                        GroupHeading(title: "Done")
                         ForEach(done) { note in
                             NoteRow(note: note)
                         }
@@ -55,18 +56,6 @@ struct NotesPanel: View {
         let numbers = model.referenceRepository.map { "A number like #123 links to \($0)." }
             ?? "Write owner/name#123 to link an issue or a pull request."
         return "Paste a list and each point becomes a line to tick off. \(numbers)"
-    }
-}
-
-private struct PanelHeading: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(.system(.headline, design: .rounded))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 2)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -97,7 +86,7 @@ private struct NoteComposer: View {
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .cardFace(radius: 12)
+        .cardFace(radius: CornerRadius.row)
     }
 
     private func add() {
@@ -161,9 +150,8 @@ private struct NoteRow: View {
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .cardFace(radius: 12, isHovered: isHovered)
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .cardFace(radius: CornerRadius.row, isHovered: isHovered)
+        .hoverFeedback($isHovered)
         .onTapGesture(count: 2, perform: edit)
         .contextMenu {
             Button("Edit", action: edit)

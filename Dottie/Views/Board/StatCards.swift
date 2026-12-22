@@ -115,8 +115,7 @@ private struct StatCard: View {
                     face
                 }
                 .buttonStyle(.plain)
-                .onHover { isHovered = $0 }
-                .animation(.easeOut(duration: 0.15), value: isHovered)
+                .hoverFeedback($isHovered)
             } else {
                 face
             }
