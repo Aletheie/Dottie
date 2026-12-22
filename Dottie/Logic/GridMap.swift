@@ -10,10 +10,8 @@ nonisolated struct GridMap<ID: Hashable & Sendable>: Sendable {
 
     mutating func add(_ ids: [ID], columns: Int) {
         let width = max(columns, 1)
-        var start = 0
-        while start < ids.count {
-            rows.append(Array(ids[start..<min(start + width, ids.count)]))
-            start += width
+        rows += stride(from: 0, to: ids.count, by: width).map { start in
+            Array(ids[start..<min(start + width, ids.count)])
         }
     }
 

@@ -1,7 +1,6 @@
 nonisolated enum MergeTarget: Hashable, Sendable {
     case standard
     case intoRelease(String)
-    /// It comes out of a high-priority branch: the release itself, on its way out.
     case fromRelease
     case stacked(on: Int)
     case branch(String)
@@ -11,7 +10,6 @@ nonisolated enum MergeTarget: Hashable, Sendable {
             self = .fromRelease
             return
         }
-        // Without both names there is nothing to compare, so nothing to say.
         guard let base = pr.baseRefName, !base.isEmpty,
               let main = pr.repository?.defaultBranchRef?.name, base != main else {
             self = .standard
@@ -29,13 +27,12 @@ nonisolated enum MergeTarget: Hashable, Sendable {
     var isRelease: Bool {
         switch self {
         case .intoRelease, .fromRelease: true
-        default: false
+        case .standard, .stacked, .branch: false
         }
     }
 
     var isStacked: Bool {
-        if case .stacked = self { return true }
-        return false
+        if case .stacked = self { true } else { false }
     }
 
     func label(readyToMerge: Bool) -> String? {

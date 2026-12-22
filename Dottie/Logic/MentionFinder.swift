@@ -56,55 +56,37 @@ nonisolated enum MentionFinder {
     }
 
     private static func events(of node: ConversationNode) -> [Event] {
-        var events: [Event] = []
-
-        if let createdAt = node.createdAt {
-            events.append(Event(
+        let opening = node.createdAt.map { createdAt in
+            Event(
                 author: node.author?.login,
                 body: node.body ?? "",
                 time: createdAt,
                 url: node.url,
                 viewerHasReacted: hasReacted(node.reactionGroups),
                 isResolved: false
-            ))
+            )
         }
-        for comment in node.comments?.items ?? [] {
-            guard let time = comment.createdAt else { continue }
-            events.append(Event(
-                author: comment.author?.login,
-                body: comment.body ?? "",
-                time: time,
-                url: comment.url,
-                viewerHasReacted: hasReacted(comment.reactionGroups),
-                isResolved: false
-            ))
-        }
-        for review in node.reviews?.items ?? [] {
-            // A review that was never submitted is still a private draft.
-            guard let time = review.submittedAt else { continue }
-            events.append(Event(
-                author: review.author?.login,
-                body: review.body ?? "",
-                time: time,
-                url: review.url,
-                viewerHasReacted: false,
-                isResolved: false
-            ))
-        }
-        for thread in node.reviewThreads?.items ?? [] {
-            for comment in thread.comments?.items ?? [] {
-                guard let time = comment.createdAt else { continue }
-                events.append(Event(
-                    author: comment.author?.login,
-                    body: comment.body ?? "",
-                    time: time,
-                    url: comment.url,
-                    viewerHasReacted: hasReacted(comment.reactionGroups),
-                    isResolved: thread.isResolved == true
-                ))
+        let comments = (node.comments?.items ?? []).compactMap { event($0, at: $0.createdAt) }
+        // A review that was never submitted is still a private draft.
+        let reviews = (node.reviews?.items ?? []).compactMap { event($0, at: $0.submittedAt) }
+        let threadComments = (node.reviewThreads?.items ?? []).flatMap { thread in
+            (thread.comments?.items ?? []).compactMap {
+                event($0, at: $0.createdAt, isResolved: thread.isResolved == true)
             }
         }
-        return events
+        return [opening].compactMap(\.self) + comments + reviews + threadComments
+    }
+
+    private static func event(_ comment: CommentNode, at time: Date?, isResolved: Bool = false) -> Event? {
+        guard let time else { return nil }
+        return Event(
+            author: comment.author?.login,
+            body: comment.body ?? "",
+            time: time,
+            url: comment.url,
+            viewerHasReacted: hasReacted(comment.reactionGroups),
+            isResolved: isResolved
+        )
     }
 
     private static func hasReacted(_ groups: LossyArray<ReactionGroup>?) -> Bool {

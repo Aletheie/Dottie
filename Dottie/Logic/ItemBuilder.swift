@@ -41,7 +41,7 @@ nonisolated struct ItemBuilder {
         var labels = [ItemLabel(text: state.approvalLabel)]
         if state.hasPassingChecks { labels.append(ItemLabel(text: "checks passed")) }
         if state.isBehind { labels.append(ItemLabel(text: "branch out of date")) }
-        if let who = state.approvalNoteAuthor { labels.append(ItemLabel(text: "note from \(who)")) }
+        if let author = state.approvalNoteAuthor { labels.append(ItemLabel(text: "note from \(author)")) }
         appendUnresolved(state, to: &labels)
         return item(for: pr, kind: .ready, since: lastActivity(pr), labels: labels, state: state)
     }
@@ -51,43 +51,44 @@ nonisolated struct ItemBuilder {
         if state.isApproved { labels.append(ItemLabel(text: state.approvalLabel)) }
         appendUnresolved(state, to: &labels)
         // With nothing else wrong, the wait is the reviewer's, counted from the oldest open comment.
-        let since = state.needsOnlyAnswers ? feedback?.commentsSince ?? lastActivity(pr) : lastActivity(pr)
+        let since = (state.needsOnlyAnswers ? feedback?.commentsSince : nil) ?? lastActivity(pr)
         var item = item(for: pr, kind: .needsAuthor, since: since, labels: labels, state: state)
-        if let said = feedback?.remarks.last(where: { $0.text != nil }), let text = said.text {
-            item.quote = "\(said.author): \(text)"
+        if let remark = feedback?.remarks.last(where: { $0.text != nil }), let text = remark.text {
+            item.quote = "\(remark.author): \(text)"
         }
         return item
     }
 
     func withReviewersItem(_ pr: PullRequestNode, state: PRState) -> BoardItem {
-        var labels: [ItemLabel] = []
-        if state.isInMergeQueue {
-            labels.append(ItemLabel(text: "in the merge queue"))
-        } else if !state.hasEnoughApprovals {
-            labels.append(ItemLabel(text: "\(state.approvals) of \(state.approvalsWanted) approvals"))
-            if state.hasPendingChecks { labels.append(ItemLabel(text: "checks running")) }
-        } else if state.isApproved && state.hasPendingChecks {
-            labels.append(ItemLabel(text: "approved, checks running"))
-        } else if state.isApproved {
-            labels.append(ItemLabel(text: "approved, blocked by a branch rule"))
-        } else if state.hasPendingChecks {
-            labels.append(ItemLabel(text: "checks running"))
-        }
-        if !state.reviewers.isEmpty {
-            let names = state.reviewers.prefix(3).joined(separator: ", ")
-            let more = state.reviewers.count > 3 ? " and others" : ""
-            labels.append(ItemLabel(text: "waiting on \(names)\(more)"))
-        } else if !state.isApproved && !state.isReviewed {
-            labels.append(ItemLabel(text: "no reviewer"))
-        } else if !state.hasEnoughApprovals {
-            labels.append(ItemLabel(text: "nobody else is asked"))
-        }
         let since = lastActivity(pr)
+        var labels = progressLabels(state) + reviewerLabels(state)
         if now.timeIntervalSince(since) >= Self.nudgeAfter {
             labels.append(ItemLabel(text: "idle, worth a nudge"))
         }
         appendUnresolved(state, to: &labels)
         return item(for: pr, kind: .withReviewers, since: since, labels: labels, state: state)
+    }
+
+    private func progressLabels(_ state: PRState) -> [ItemLabel] {
+        if state.isInMergeQueue { return [ItemLabel(text: "in the merge queue")] }
+
+        let checks = state.hasPendingChecks ? [ItemLabel(text: "checks running")] : []
+        if !state.hasEnoughApprovals {
+            return [ItemLabel(text: "\(state.approvals) of \(state.approvalsWanted) approvals")] + checks
+        }
+        guard state.isApproved else { return checks }
+        let text = state.hasPendingChecks ? "approved, checks running" : "approved, blocked by a branch rule"
+        return [ItemLabel(text: text)]
+    }
+
+    private func reviewerLabels(_ state: PRState) -> [ItemLabel] {
+        if !state.reviewers.isEmpty {
+            let names = state.reviewers.prefix(3).joined(separator: ", ")
+            let more = state.reviewers.count > 3 ? " and others" : ""
+            return [ItemLabel(text: "waiting on \(names)\(more)")]
+        }
+        if !state.isApproved && !state.isReviewed { return [ItemLabel(text: "no reviewer")] }
+        return state.hasEnoughApprovals ? [] : [ItemLabel(text: "nobody else is asked")]
     }
 
     func draftItem(_ pr: PullRequestNode, state: PRState) -> BoardItem {
@@ -100,13 +101,12 @@ nonisolated struct ItemBuilder {
         return item(for: issue, kind: .assigned, labels: names.map { ItemLabel(text: $0) })
     }
 
-    /// The pull request that will close an issue: an open one if there is any, else a merged one
-    /// whose issue stays open until the change reaches the default branch.
     private func closingPullRequestLabel(_ issue: IssueNode) -> (label: ItemLabel, isOpen: Bool)? {
         let pulls = (issue.pulls?.items ?? []).filter { $0.number != nil }
         if let open = pulls.first(where: { $0.state == "OPEN" }), let number = open.number {
             return (ItemLabel(text: open.isDraft == true ? "draft PR #\(number)" : "in PR #\(number)"), true)
         }
+        // After the merge, the issue stays open until the change reaches the default branch.
         if let merged = pulls.last(where: { $0.state == "MERGED" }), let number = merged.number {
             return (ItemLabel(text: "PR #\(number) merged"), false)
         }

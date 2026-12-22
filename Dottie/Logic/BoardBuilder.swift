@@ -44,7 +44,6 @@ nonisolated enum BoardBuilder {
         )
 
         let ownerLogins = ownerLogins(in: sections)
-        // Hidden items leave every list, the ranking and the counts.
         let hiddenIDs = removeHiddenItems(from: &sections, hideStamps: hideStamps)
         movePinnedItemsFirst(pins, in: &sections)
 
@@ -103,7 +102,7 @@ nonisolated enum BoardBuilder {
         var needsAuthor: BoardSection
         var withReviewers: BoardSection
         var drafts: BoardSection
-        var settled: [(pr: PullRequestNode, feedback: Feedback)]
+        var settled: [FollowUpFinder.PullRequestWithFeedback]
     }
 
     private static func ownPullRequests(
@@ -112,23 +111,16 @@ nonisolated enum BoardBuilder {
         twoApprovalIDs: Set<String>,
         itemBuilder: ItemBuilder
     ) -> OwnPullRequests {
-        let me = itemBuilder.me
-        // What reviewers said on my pull requests comes with the follow-ups.
-        // Without a login there is no telling their words from mine.
-        var activity: [String: PullRequestNode] = [:]
-        for pr in followUps?.mine?.items ?? [] where !me.isEmpty {
-            if let id = pr.id { activity[id] = pr }
-        }
-
+        let feedbackByID = feedbackByID(in: followUps, me: itemBuilder.me)
         var ready: [BoardItem] = []
         var needsAuthor: [BoardItem] = []
         var withReviewers: [BoardItem] = []
         var drafts: [BoardItem] = []
-        var settled: [(pr: PullRequestNode, feedback: Feedback)] = []
+        var settled: [FollowUpFinder.PullRequestWithFeedback] = []
         var parents: [String: Int] = [:]
         for pr in (data.mine?.items ?? []).uniqued(by: \.id) {
             let id = pr.shownID
-            let feedback = activity[id].map { Feedback($0, me: me) }
+            let feedback = feedbackByID[id]
             let state = PRState(pr, feedback: feedback, approvalsWanted: twoApprovalIDs.contains(id) ? 2 : 1)
             if case .stacked(let parent) = itemBuilder.target(of: pr) {
                 parents[stackKey(repo: pr.repoName, number: pr.shownNumber)] = parent
@@ -143,13 +135,13 @@ nonisolated enum BoardBuilder {
                 } else {
                     withReviewers.append(itemBuilder.withReviewersItem(pr, state: state))
                 }
-                if let feedback { settled.append((pr, feedback)) }
+                if let feedback { settled.append(FollowUpFinder.PullRequestWithFeedback(pr: pr, feedback: feedback)) }
             }
         }
 
         let truncation = truncation(of: data.mine)
         return OwnPullRequests(
-            // What can merge now comes first; a stack follows from the bottom up, the order it can merge in.
+            // A stack can only merge from the bottom up, after what can merge now.
             ready: BoardSection(
                 items: releaseFirst(ready.filter { !$0.mergesAfterParent })
                     + bottomUp(ready.filter(\.mergesAfterParent), parents: parents),
@@ -162,24 +154,36 @@ nonisolated enum BoardBuilder {
         )
     }
 
+    private static func feedbackByID(in followUps: FollowUpsData?, me: String) -> [String: Feedback] {
+        // Without a login there is no telling reviewers' words from mine.
+        guard !me.isEmpty else { return [:] }
+        let feedback = (followUps?.mine?.items ?? []).compactMap { pr in
+            pr.id.map { ($0, Feedback(pr, me: me)) }
+        }
+        return Dictionary(feedback, uniquingKeysWith: { _, last in last })
+    }
+
+    private struct Issues {
+        var assigned: BoardSection
+        var created: BoardSection
+    }
+
     private static func issues(
         in data: BoardData,
         followUps: FollowUpsData?,
         reviewIDs: Set<String>,
         itemBuilder: ItemBuilder
-    ) -> (assigned: BoardSection, created: BoardSection) {
-        // An issue assigned to me and created by me shows only under assigned.
+    ) -> Issues {
         let assigned = (data.assigned?.items ?? []).uniqued(by: \.id)
         let assignedIDs = Set(assigned.compactMap(\.id))
         let created = (data.created?.items ?? []).uniqued(by: \.id).filter { !assignedIDs.contains($0.shownID) }
-        // Pull requests someone else opened and assigned to me sit with the assigned issues,
-        // unless a review request already puts them on the board.
+        // The assigned search returns only issues; pull requests assigned to me come with the follow-ups.
         let followed = ((followUps?.involved?.items ?? []) + (followUps?.reviewed?.items ?? [])).uniqued(by: \.id)
         let assignedPullRequests = followed.filter { pr in
             !reviewIDs.contains(pr.shownID)
                 && (pr.assignees?.items ?? []).contains { Login.isSame($0.login, as: itemBuilder.me) }
         }
-        return (
+        return Issues(
             assigned: BoardSection(
                 items: assignedPullRequests.map(itemBuilder.assignedPullRequestItem)
                     + assigned.map(itemBuilder.assignedItem),
@@ -194,36 +198,27 @@ nonisolated enum BoardBuilder {
 
     private static func guesses(
         in followUps: FollowUpsData?,
-        settled: [(pr: PullRequestNode, feedback: Feedback)],
+        settled: [FollowUpFinder.PullRequestWithFeedback],
         openReleases: [PullRequestNode],
         excluding covered: Set<String>,
         itemBuilder: ItemBuilder
     ) -> BoardSection? {
         let me = itemBuilder.me
-        var guesses = followUps.map {
+        let found = followUps.map {
             FollowUpFinder.followUps(in: $0, mine: settled, excluding: covered, me: me, now: itemBuilder.now)
         } ?? []
         // A release too long to read through: my commits may be further back than Dottie looked.
-        guesses += openReleases
+        let unsureReleases = openReleases
             .filter { !covered.contains($0.shownID) && ReleaseFinder.standing(of: $0, me: me) == .unsure }
             .map(itemBuilder.unsureReleaseItem)
-        guard followUps != nil || !guesses.isEmpty else { return nil }
+        guard followUps != nil || !unsureReleases.isEmpty else { return nil }
         return BoardSection(
-            items: guesses.stablySorted { $0.since > $1.since },
+            items: (found + unsureReleases).stablySorted { $0.since > $1.since },
             truncation: followUps.flatMap(truncation(of:))
         )
     }
 
     // MARK: - Hidden and pinned items
-
-    private static func ownerLogins(in sections: [SectionKind: BoardSection]) -> [String] {
-        // Guesses can come from anywhere the user once commented; they don't make an owner theirs.
-        SectionKind.allCases
-            .filter { $0 != .maybe }
-            .flatMap { sections[$0]?.items ?? [] }
-            .compactMap { $0.repo.split(separator: "/").first.map(String.init) }
-            .uniqued { $0 }
-    }
 
     private static func removeHiddenItems(
         from sections: inout [SectionKind: BoardSection],
@@ -270,13 +265,24 @@ nonisolated enum BoardBuilder {
 
     // MARK: - Helpers
 
+    private static func ownerLogins(in sections: [SectionKind: BoardSection]) -> [String] {
+        // Guesses can come from anywhere I once commented; they don't make an owner mine.
+        SectionKind.allCases
+            .filter { $0 != .maybe }
+            .flatMap { sections[$0]?.items ?? [] }
+            .compactMap { $0.repo.split(separator: "/").first.map(String.init) }
+            .uniqued { $0 }
+    }
+
     private static func truncation<Node>(of search: SearchResult<Node>?) -> Truncation? {
         guard let search else { return nil }
         return Truncation(shown: search.items.count, total: search.issueCount)
     }
 
     private static func truncation(of followUps: FollowUpsData) -> Truncation? {
-        let reviewed = followUps.reviewed, involved = followUps.involved, talked = followUps.talked
+        let reviewed = followUps.reviewed
+        let involved = followUps.involved
+        let talked = followUps.talked
         return Truncation(
             shown: (reviewed?.items.count ?? 0) + (involved?.items.count ?? 0) + (talked?.items.count ?? 0),
             total: (reviewed?.total ?? 0) + (involved?.total ?? 0) + (talked?.total ?? 0)
@@ -291,7 +297,6 @@ nonisolated enum BoardBuilder {
         items.stablySorted { $0.since < $1.since }
     }
 
-    /// Orders stacked pull requests by how many of my own pull requests sit under each.
     private static func bottomUp(_ items: [BoardItem], parents: [String: Int]) -> [BoardItem] {
         func depth(_ item: BoardItem) -> Int {
             var depth = 0

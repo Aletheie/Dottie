@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum Notes {
-    static let doneStaysFor = Age.day
+    private static let doneStaysFor = Age.day
 
     static func pruned(_ notes: [Note], now: Date) -> [Note] {
         notes.filter { note in
@@ -35,9 +35,8 @@ nonisolated enum Notes {
         return changed
     }
 
-    /// A line without a marker continues the point above it, so a point may wrap,
-    /// and its number may stand alone on the line before the text.
-    /// Text with no markers at all is one point per line.
+    /// A line without a marker continues the point above it: in pasted text a point may wrap,
+    /// and its number may stand alone on the line before the words.
     static func points(in text: String) -> [String] {
         let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         let marked = lines.map(strippingMarker)
@@ -76,10 +75,9 @@ nonisolated enum Notes {
     }
 }
 
-/// A piece of a note: plain text, or a mention of an issue or pull request.
 nonisolated enum NotePiece: Hashable, Sendable {
     case text(String)
-    /// `repo` is nil for a bare "#123", which belongs to whichever repository the notes default to.
+    /// A bare "#123" has no `repo`: it belongs to whichever repository the notes default to.
     case reference(shown: String, repo: String?, number: Int)
 
     private static let pattern = try? NSRegularExpression(

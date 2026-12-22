@@ -22,13 +22,9 @@ nonisolated enum DotDigits {
 
     static func cells(of digit: Int) -> [Cell] {
         guard glyphs.indices.contains(digit) else { return [] }
-        var cells: [Cell] = []
-        for (row, line) in glyphs[digit].enumerated() {
-            for (column, mark) in line.enumerated() where mark == "#" {
-                cells.append(Cell(column: column, row: row))
-            }
+        return glyphs[digit].enumerated().flatMap { row, line in
+            line.enumerated().filter { $0.element == "#" }.map { Cell(column: $0.offset, row: row) }
         }
-        return cells
     }
 
     static func digits(of value: Int) -> [Int] {

@@ -1,64 +1,55 @@
 import Foundation
 
-/// What reviewers left on one of the user's own pull requests that the user hasn't answered.
 nonisolated struct Feedback: Hashable, Sendable {
     struct Remark: Hashable, Sendable {
         var author: String
         var date: Date
-        /// A short excerpt of what they wrote, where there were words to read.
         var text: String?
-        var isApproval = false
+        var isApproval: Bool
     }
 
-    /// Open review threads where a reviewer has the last word. A push doesn't settle these,
-    /// only an answer or resolving the thread does.
-    var openCommentCount = 0
-    var commenters: [String] = []
+    /// A push doesn't settle an open thread; only an answer or resolving it does.
+    var openCommentCount: Int
+    var commenters: [String]
     var commentsSince: Date?
-    /// Comments and reviews with something to say, newer than the user's last change or reply.
-    /// Oldest first.
-    var remarks: [Remark] = []
+    var remarks: [Remark]
 
-    /// The newest approval that came with a request, if the user hasn't reacted since.
     var approvalNote: Remark? {
         remarks.last(where: \.isApproval)
     }
 
-    /// - Parameter activity: the pull request as the follow-ups query returns it.
     init(_ activity: PullRequestNode, me: String) {
         let lastWords = (activity.recentThreads?.items ?? [])
             .filter { $0.isResolved == false }
             .compactMap { $0.latest?.items.last }
             .filter { Person.isSomeoneElse($0.author, than: me) }
         openCommentCount = lastWords.count
+        commenters = lastWords.compactMap(\.author?.login).uniqued { $0 }
         commentsSince = lastWords.compactMap(\.time).min()
-        for login in lastWords.compactMap(\.author?.login) where !commenters.contains(login) {
-            commenters.append(login)
-        }
+        remarks = Self.remarks(in: activity, me: me)
+    }
 
+    private static func remarks(in activity: PullRequestNode, me: String) -> [Remark] {
         let comments = activity.comments?.items ?? []
-        let myComment = comments.filter { Login.isSame($0.author?.login, as: me) }.compactMap(\.time).max()
-        let answered = [activity.lastChange, myComment, activity.viewerLatestReview?.submittedAt]
-            .compactMap(\.self)
-            .max() ?? .distantPast
-
         let verdicts = activity.verdicts?.items ?? []
+        let answeredAt = lastAnswer(in: activity, me: me) ?? .distantPast
+
         var verdictOf: [String: ActivityNode] = [:]
         for verdict in verdicts {
             if let login = verdict.author?.login { verdictOf[login.lowercased()] = verdict }
         }
-        // A reviewer's newest review can be in both lists.
-        var seen = Set<String>()
-        let reviews = (verdicts + (activity.latestReviews?.items ?? [])).filter { review in
-            guard review.note != nil, review.state != .dismissed,
-                  let login = review.author?.login, let time = review.time else { return false }
-            return seen.insert("\(login.lowercased()) \(time.timeIntervalSince1970)").inserted
-        }
+        let reviews = (verdicts + (activity.latestReviews?.items ?? []))
+            .filter { $0.note != nil && $0.state != .dismissed }
+            // A reviewer's newest review can be in both lists.
+            .uniqued { review -> String? in
+                guard let login = review.author?.login, let time = review.time else { return nil }
+                return "\(login.lowercased()) \(time.timeIntervalSince1970)"
+            }
 
-        remarks = (comments + reviews)
+        return (comments + reviews)
             .compactMap { entry -> Remark? in
                 guard Person.isSomeoneElse(entry.author, than: me), let author = entry.author?.login,
-                      let time = entry.time, time > answered else { return nil }
+                      let time = entry.time, time > answeredAt else { return nil }
                 var remark = Remark(author: author, date: time, text: entry.note, isApproval: entry.state == .approved)
                 if let verdict = verdictOf[author.lowercased()], let decidedAt = verdict.time {
                     // Whatever someone said before their own verdict, the verdict settles.
@@ -73,5 +64,12 @@ nonisolated struct Feedback: Hashable, Sendable {
                 return remark
             }
             .sorted { $0.date < $1.date }
+    }
+
+    private static func lastAnswer(in activity: PullRequestNode, me: String) -> Date? {
+        let myComments = (activity.comments?.items ?? []).filter { Login.isSame($0.author?.login, as: me) }
+        return (myComments.map(\.time) + [activity.lastChange, activity.viewerLatestReview?.submittedAt])
+            .compactMap(\.self)
+            .max()
     }
 }

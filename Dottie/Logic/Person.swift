@@ -5,7 +5,6 @@ nonisolated enum Person {
         return !author.isBot && !Login.isSame(login, as: me)
     }
 
-    /// "bob", "bob and carol", "bob, carol and others".
     static func list(of names: [String]) -> String {
         switch names.count {
         case 0: "someone"

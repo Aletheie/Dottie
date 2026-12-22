@@ -7,7 +7,6 @@ nonisolated enum Markdown {
         plainText(of: body).shortened(to: limit)
     }
 
-    /// The words of a body on one line, without code, images, quotations and markup.
     static func plainText(of body: String) -> String {
         var text = body.replacingOccurrences(of: "\r\n", with: "\n")
 
@@ -34,7 +33,7 @@ nonisolated enum Markdown {
         return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// Underscores inside a word, as in `snake_case`, are not emphasis and stay.
+    /// An underscore inside a word, as in `snake_case`, isn't emphasis.
     private static func strippingEmphasisUnderscores(_ text: String) -> String {
         let characters = Array(text)
         var result = ""

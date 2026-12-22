@@ -1,11 +1,10 @@
 import Foundation
 
-/// "feat(console): add the filters menu" has the subject "Add the filters menu" and the scope "console".
 nonisolated struct TitleParts: Hashable, Sendable {
     var scope: String?
     var subject: String
 
-    /// Only these count as a prefix. Anything else before a colon, like "Note:", is part of the title.
+    /// Anything else before a colon, like "Note:", is part of the title.
     private static let prefixes: Set<String> = [
         "feat", "fix", "hotfix", "chore", "docs", "doc", "refactor", "test", "tests",
         "perf", "build", "ci", "style", "revert", "deps",
@@ -34,8 +33,7 @@ nonisolated struct TitleParts: Hashable, Sendable {
         subject = Self.startingWithCapital(rest)
     }
 
-    /// A first word that isn't a plain lowercase word, like "e2e", "iOS" or "rel=",
-    /// is left alone: it is probably a name.
+    /// A first word like "e2e", "iOS" or "rel=" is probably a name, so it stays as it is.
     private static func startingWithCapital(_ text: String) -> String {
         let firstWord = text.prefix { !$0.isWhitespace }
         guard let first = text.first, firstWord.allSatisfy({ $0.isLetter && $0.isLowercase }) else { return text }

@@ -6,9 +6,8 @@ nonisolated enum HiddenItems {
     static let mentionSuffix = ":mention"
     static let maybeSuffix = ":maybe"
 
-    /// An entry goes away when its item changed or left GitHub's results. It stays when this
-    /// refresh may not have seen the item at all: the board is limited to some owners,
-    /// the request behind that kind of item failed, or GitHub returned only part of the results.
+    /// An item missing from the board may only be one this refresh didn't see: the board is limited
+    /// to some owners, a request failed, or GitHub returned only part of the results.
     static func pruned(
         _ hideStamps: [String: Date],
         board: Board,

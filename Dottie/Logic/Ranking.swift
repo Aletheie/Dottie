@@ -2,11 +2,10 @@ import Foundation
 
 nonisolated enum Ranking {
     private static let pickLimit = 5
-    private static let fallbackPickLimit = 3
+    private static let suggestionLimit = 3
 
-    /// A higher score comes first. Waiting adds to it day by day, up to a cap: a review request
-    /// passes a reviewer's open comments after a day, a pull request that's ready to merge after
-    /// two and a half days, a mention after five, and a team request never passes any of them.
+    /// The gaps are days of waiting: a review request passes an answer after one day and a merge
+    /// after two and a half, a mention passes both after five, a team request never passes any of them.
     private enum Score {
         static let merge: Double = 95
         /// Reviewers are in the middle of it and often an answer is all that's left before the merge.
@@ -31,24 +30,37 @@ nonisolated enum Ranking {
     }
 
     static func picks(for board: Board, now: Date) -> [Pick] {
-        func wait(_ item: BoardItem) -> String {
-            Age.text(from: item.since, to: now)
-        }
+        let scored = merges(on: board) + reviews(on: board, now: now) + fixes(on: board)
+            + replies(on: board, now: now) + teamReviews(on: board, now: now)
+        if scored.isEmpty { return suggestions(from: board, now: now) }
 
-        var scored = board.countedItems(in: .ready).map {
+        let ranked = scored.stablySorted { left, right in
+            left.score != right.score ? left.score > right.score : left.item.since < right.item.since
+        }
+        return Array(ranked.prefix(pickLimit))
+    }
+
+    private static func merges(on board: Board) -> [Pick] {
+        board.countedItems(in: .ready).map {
             pick($0, score: Score.merge, verb: "Merge", reason: mergeReason($0))
         }
-        scored += board.items(in: .reviewDirect).filter { !$0.isDraft }.map { item in
+    }
+
+    private static func reviews(on board: Board, now: Date) -> [Pick] {
+        board.items(in: .reviewDirect).filter { !$0.isDraft }.map { item in
             pick(
                 item,
                 score: Score.aged(Score.review, for: item, now: now),
                 verb: "Review",
                 reason: item.carriesMyChanges
-                    ? "Your changes are in it, open for \(wait(item))."
-                    : "\(item.author) has been waiting \(wait(item))."
+                    ? "Your changes are in it, open for \(wait(of: item, now: now))."
+                    : "\(item.author) has been waiting \(wait(of: item, now: now))."
             )
         }
-        scored += board.items(in: .needsAuthor).map { item in
+    }
+
+    private static func fixes(on board: Board) -> [Pick] {
+        board.items(in: .needsAuthor).map { item in
             if let state = item.state, state.needsOnlyAnswers {
                 return pick(item, score: Score.answer, verb: "Answer", reason: answerReason(state))
             }
@@ -59,34 +71,43 @@ nonisolated enum Ranking {
                 reason: sentence((item.state?.reasons ?? []).joined(separator: ", "))
             )
         }
-        scored += board.items(in: .mentions).map { item in
+    }
+
+    private static func replies(on board: Board, now: Date) -> [Pick] {
+        board.items(in: .mentions).map { item in
             pick(
                 item,
                 score: Score.aged(Score.mention, for: item, now: now),
                 verb: "Reply",
-                reason: "\(item.author) mentioned you, \(wait(item)) without a reply."
+                reason: "\(item.author) mentioned you, \(wait(of: item, now: now)) without a reply."
             )
         }
-        scored += board.items(in: .reviewTeam).filter { !$0.isDraft }.map { item in
+    }
+
+    private static func teamReviews(on board: Board, now: Date) -> [Pick] {
+        board.items(in: .reviewTeam).filter { !$0.isDraft }.map { item in
             pick(
                 item,
                 score: Score.aged(Score.teamReview, for: item, now: now, perDay: 3, cap: 20),
                 verb: "Take a look",
-                reason: "Requested from your team, waiting \(wait(item))."
+                reason: "Requested from your team, waiting \(wait(of: item, now: now))."
             )
         }
+    }
 
-        if scored.isEmpty {
-            // An issue with a pull request already open for it has been picked up.
-            return board.items(in: .assigned).filter { !$0.isInProgress }.prefix(fallbackPickLimit).map { item in
-                Pick(item: item, score: 0, verb: "Pick up", reason: "Assigned to you, last activity \(wait(item)) ago.")
-            }
+    private static func suggestions(from board: Board, now: Date) -> [Pick] {
+        board.items(in: .assigned).filter { !$0.isInProgress }.prefix(suggestionLimit).map { item in
+            Pick(
+                item: item,
+                score: 0,
+                verb: "Pick up",
+                reason: "Assigned to you, last activity \(wait(of: item, now: now)) ago."
+            )
         }
+    }
 
-        let ranked = scored.stablySorted { left, right in
-            left.score != right.score ? left.score > right.score : left.item.since < right.item.since
-        }
-        return Array(ranked.prefix(pickLimit))
+    private static func wait(of item: BoardItem, now: Date) -> String {
+        Age.text(from: item.since, to: now)
     }
 
     private static func pick(_ item: BoardItem, score: Double, verb: String, reason: String) -> Pick {
@@ -95,26 +116,27 @@ nonisolated enum Ranking {
             Pick(item: item, score: score + Score.releaseBoost, verb: verb, reason: "Goes into \(branch). \(reason)")
         case .fromRelease:
             Pick(item: item, score: score + Score.releaseBoost, verb: verb, reason: "A release. \(reason)")
-        default:
+        case .standard, .stacked, .branch:
             Pick(item: item, score: score, verb: verb, reason: reason)
         }
     }
 
     private static func answerReason(_ state: PRState) -> String {
-        let one = state.openCommentCount == 1
-        let comments = "\(state.openCommentCount) \(one ? "comment" : "comments") "
-            + "from \(Person.list(of: state.commenters))"
+        let isSingle = state.openCommentCount == 1
+        let commenters = Person.list(of: state.commenters)
+        let comments = "\(state.openCommentCount) \(isSingle ? "comment" : "comments") from \(commenters)"
         if state.isApproved {
             return "Approved, with \(comments) to answer first."
         }
-        return "\(comments) \(one ? "is" : "are") waiting for your answer."
+        return "\(comments) \(isSingle ? "is" : "are") waiting for your answer."
     }
 
     private static func mergeReason(_ item: BoardItem) -> String {
-        let approval = (item.state?.approvals ?? 0) > 1 ? "\(item.state?.approvals ?? 0) approvals" : "Approved"
+        let approvals = item.state?.approvals ?? 0
+        let approval = approvals > 1 ? "\(approvals) approvals" : "Approved"
         let start = item.state?.hasPassingChecks == true ? "\(approval) and checks passed." : "\(approval)."
-        if let who = item.state?.approvalNoteAuthor {
-            return "\(start) \(who) left a note with the approval."
+        if let author = item.state?.approvalNoteAuthor {
+            return "\(start) \(author) left a note with the approval."
         }
         if case .branch(let name) = item.target {
             return "\(start) Merges into \(name)."

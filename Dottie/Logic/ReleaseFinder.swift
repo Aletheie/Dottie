@@ -1,13 +1,12 @@
 nonisolated enum ReleaseFinder {
     enum Standing: Hashable, Sendable {
         case needsReview
-        /// It has more commits than Dottie reads, and the user's weren't among those read.
         case unsure
         case nothing
     }
 
-    /// Where to look for open releases. The request asks only about the first few, so the repositories
-    /// the user's changes landed in lately come before those where they have something open.
+    /// Only the first few are asked about, so the repositories the user's changes landed in lately
+    /// come before those where they have something open.
     static func repositories(from followUps: FollowUpsData) -> [String] {
         let nodes = (followUps.merged?.items ?? []) + (followUps.mine?.items ?? [])
         return nodes.compactMap { $0.repository?.nameWithOwner }.uniqued { $0.lowercased() }
@@ -27,8 +26,8 @@ nonisolated enum ReleaseFinder {
             return .nothing
         }
         let commits = pr.commits?.items ?? []
-        let mine = commits.contains { Login.isSame($0.commit?.author?.user?.login, as: me) }
-        if mine { return .needsReview }
+        let hasMyCommits = commits.contains { Login.isSame($0.commit?.author?.user?.login, as: me) }
+        if hasMyCommits { return .needsReview }
         return (pr.commits?.totalCount ?? 0) > commits.count ? .unsure : .nothing
     }
 }
