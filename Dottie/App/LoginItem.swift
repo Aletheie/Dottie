@@ -17,7 +17,6 @@ enum LoginItem {
     /// Only meaningful while the app is finishing its launch: it reads the Apple event that started it.
     static var wasLaunchedAtLogin: Bool {
         #if DEBUG
-        // Lets a debug build rehearse the quiet start without logging out.
         if UserDefaults.standard.bool(forKey: "SimulateLoginLaunch") { return true }
         #endif
         guard let event = NSAppleEventManager.shared().currentAppleEvent,

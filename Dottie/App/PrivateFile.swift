@@ -8,7 +8,6 @@ nonisolated enum PrivateFile {
             .appending(path: name, directoryHint: .notDirectory)
     }
 
-    /// Nobody but the user may read the folder or the file.
     static func write(_ data: Data, to url: URL) throws {
         let files = FileManager.default
         try files.createDirectory(

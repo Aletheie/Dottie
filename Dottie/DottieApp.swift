@@ -11,7 +11,7 @@ struct DottieApp: App {
                 .environment(model)
         }
         .defaultSize(width: 940, height: 620)
-        // Dottie decides at launch whether to show its window; see AppDelegate.
+        // AppDelegate opens the window, so that a start at login stays quiet.
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
@@ -45,7 +45,7 @@ struct DottieApp: App {
     }
 }
 
-struct DottieCommands: Commands {
+private struct DottieCommands: Commands {
     let model: AppModel
 
     var body: some Commands {

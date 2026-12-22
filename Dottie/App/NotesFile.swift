@@ -1,6 +1,5 @@
 import Foundation
 
-/// The user's notes are theirs to keep, so they live in Application Support and not with the cache.
 nonisolated enum NotesFile {
     private static var fileURL: URL { PrivateFile.url(named: "notes.json", in: .applicationSupportDirectory) }
 

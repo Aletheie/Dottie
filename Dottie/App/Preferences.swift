@@ -21,7 +21,10 @@ nonisolated struct Preferences {
     }
 
     var refreshInterval: RefreshInterval {
-        get { (defaults.object(forKey: Key.refreshMinutes) as? Int).flatMap(RefreshInterval.init(rawValue:)) ?? .standard }
+        get {
+            let minutes = defaults.object(forKey: Key.refreshMinutes) as? Int
+            return minutes.flatMap(RefreshInterval.init(rawValue:)) ?? .standard
+        }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.refreshMinutes) }
     }
 
@@ -62,7 +65,6 @@ nonisolated struct Preferences {
         nonmutating set { defaults.set(newValue, forKey: Key.showsNotes) }
     }
 
-    /// "owner/name", where a bare "#123" in a note leads. Empty means the board's most common repository.
     var notesRepository: String {
         get { defaults.string(forKey: Key.notesRepository) ?? "" }
         nonmutating set { defaults.set(newValue, forKey: Key.notesRepository) }

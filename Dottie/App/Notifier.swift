@@ -21,7 +21,6 @@ nonisolated enum Notifier {
         return text
     }
 
-    /// The system asks the user only the first time; later calls change nothing.
     static func requestAuthorization() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
     }

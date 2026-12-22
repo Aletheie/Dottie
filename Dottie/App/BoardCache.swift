@@ -9,10 +9,7 @@ nonisolated enum BoardCache {
     }
 
     static func save(_ cache: CachedBoard, to url: URL = fileURL) {
-        do {
-            try PrivateFile.write(GitHubJSON.makeEncoder().encode(cache), to: url)
-        } catch {
-            // The cache is a convenience; without it the app just starts empty.
-        }
+        // Without the cache the app only starts empty.
+        try? PrivateFile.write(GitHubJSON.makeEncoder().encode(cache), to: url)
     }
 }

@@ -7,8 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let model = AppModel.shared
         UNUserNotificationCenter.current().delegate = self
 
-        // The system never opens the window at launch. Dottie opens it itself, unless it was
-        // started as a login item: then it waits quietly in the Dock and the menu bar.
         if !LoginItem.wasLaunchedAtLogin {
             model.showMainWindow()
         }
