@@ -41,6 +41,23 @@ struct BoardCacheTests {
         }
     }
 
+    @Test func releasesGoWithThePrefixTheyWereFoundFor() {
+        var cache = CachedBoard(
+            savedAt: Fixtures.now,
+            scope: .all,
+            board: Fixtures.boardData(),
+            mentions: MentionsResult(),
+            releases: [Fixtures.release("R", number: 90, commitAuthors: [Fixtures.me])],
+            priorityBranch: "release/"
+        )
+        cache.setPriorityBranch("release/")
+        #expect(cache.releases.map(\.id) == ["R"])
+
+        cache.setPriorityBranch("hotfix/")
+        #expect(cache.releases.isEmpty)
+        #expect(cache.priorityBranch == "hotfix/")
+    }
+
     @Test func missingOrBrokenFileMeansNoCache() throws {
         try withCacheFile { file in
             #expect(BoardCache.load(from: file) == nil)

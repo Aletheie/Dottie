@@ -40,6 +40,13 @@ struct NotesTests {
         #expect(Notes.pruned([open, fresh, old], now: Fixtures.now) == [open, fresh])
     }
 
+    @Test func editingANoteThatIsGoneChangesNothing() {
+        let notes = [Note(text: "one", createdAt: Fixtures.now)]
+        let gone = Note(text: "gone", createdAt: Fixtures.now)
+        #expect(Notes.settingText("changed", for: gone, in: notes) == notes)
+        #expect(Notes.settingDone(true, for: gone, in: notes, now: Fixtures.now) == notes)
+    }
+
     @Test func referencesAreFoundInTheirThreeSpellings() {
         let pieces = NotePiece.pieces(of: "See #12, acme/app#7 and https://github.com/acme/web/pull/30#discussion_r1 (soon).")
         #expect(pieces == [
