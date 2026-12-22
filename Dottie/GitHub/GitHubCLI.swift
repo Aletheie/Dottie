@@ -10,8 +10,9 @@ nonisolated enum GitHubCLI {
         var wasStopped: Bool
     }
 
-    private static func candidatePaths(home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [String] {
-        ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home + "/.local/bin/gh"]
+    private static var candidatePaths: [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home + "/.local/bin/gh"]
     }
 
     private static let inheritedVariables = [
@@ -35,7 +36,7 @@ nonisolated enum GitHubCLI {
     @concurrent
     static func locate() async -> URL? {
         let files = FileManager.default
-        for path in candidatePaths() where files.isExecutableFile(atPath: path) {
+        for path in candidatePaths where files.isExecutableFile(atPath: path) {
             return URL(fileURLWithPath: path)
         }
         guard
