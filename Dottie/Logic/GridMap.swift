@@ -6,7 +6,7 @@ nonisolated struct GridMap<ID: Hashable & Sendable>: Sendable {
         case down
     }
 
-    private(set) var rows: [[ID]] = []
+    private var rows: [[ID]] = []
 
     mutating func add(_ ids: [ID], columns: Int) {
         let width = max(columns, 1)

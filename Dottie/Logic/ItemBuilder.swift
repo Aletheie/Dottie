@@ -28,7 +28,7 @@ nonisolated struct ItemBuilder {
         return item
     }
 
-    func requestDate(of pr: PullRequestNode) -> Date {
+    private func requestDate(of pr: PullRequestNode) -> Date {
         let events = (pr.timelineItems?.items ?? []).filter { $0.createdAt != nil }
         let mine = events.filter { Login.isSame($0.requestedReviewer?.login, as: me) }
         return mine.compactMap(\.createdAt).max()

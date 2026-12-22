@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum AppEnvironment {
-    static let isRunningTests: Bool = {
+    private static let isRunningTests: Bool = {
         let environment = ProcessInfo.processInfo.environment
         return environment["XCTestConfigurationFilePath"] != nil
             || environment["XCTestBundlePath"] != nil

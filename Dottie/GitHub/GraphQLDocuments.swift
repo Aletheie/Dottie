@@ -157,6 +157,4 @@ nonisolated enum GraphQLDocuments {
         }
         """
     }
-
-    static let all = [board, mentions, followUps, owners, releases(repositories: releaseRepositoryLimit)]
 }

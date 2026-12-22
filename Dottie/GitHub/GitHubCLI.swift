@@ -2,7 +2,7 @@ import Foundation
 
 /// The token must never be written to disk or logged, and the CLI's error output is discarded unread.
 nonisolated enum GitHubCLI {
-    static let host = "github.com"
+    private static let host = "github.com"
 
     private struct Output {
         var status: Int32
@@ -10,11 +10,11 @@ nonisolated enum GitHubCLI {
         var wasStopped: Bool
     }
 
-    static func candidatePaths(home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [String] {
+    private static func candidatePaths(home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [String] {
         ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home + "/.local/bin/gh"]
     }
 
-    static let inheritedVariables = [
+    private static let inheritedVariables = [
         "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "__CF_USER_TEXT_ENCODING",
         "GH_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME",
     ]

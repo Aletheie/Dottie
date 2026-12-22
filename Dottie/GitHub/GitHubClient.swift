@@ -19,7 +19,7 @@ nonisolated struct GitHubClient: Sendable {
         }
     }
 
-    static let endpoint = URL(string: "https://api.github.com/graphql")!
+    private static let endpoint = URL(string: "https://api.github.com/graphql")!
 
     private static let mentionPageSizes = [20, 10, 5]
 
