@@ -6,8 +6,7 @@ nonisolated struct RepositoryOwner: Codable, Hashable, Sendable, Identifiable {
     var id: String { login.lowercased() }
 
     var qualifier: String? {
-        // Logins are letters, digits and hyphens. Anything else is refused,
-        // so a login can never add qualifiers of its own to the search.
+        // A login with any other character could add qualifiers of its own to the search.
         guard !login.isEmpty, login.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else {
             return nil
         }
@@ -40,15 +39,13 @@ nonisolated struct OwnerScope: Codable, Hashable, Sendable {
     }
 
     func settingSelected(_ selected: Bool, for owner: RepositoryOwner) -> OwnerScope {
-        var chosen = owners.filter { $0.id != owner.id }
-        if selected { chosen.append(owner) }
-        return OwnerScope(owners: chosen)
+        let others = owners.filter { $0.id != owner.id }
+        return OwnerScope(owners: selected ? others + [owner] : others)
     }
 
     /// Owners that are selected but no longer offered stay in the list, so they can be unselected.
     func choices(from candidates: [RepositoryOwner]) -> [RepositoryOwner] {
-        var seen = Set<String>()
-        let unique = (candidates + owners).filter { seen.insert($0.id).inserted }
+        let unique = (candidates + owners).uniqued(by: \.id)
         return unique.filter { !$0.isPersonal }.sorted { $0.id < $1.id } + unique.filter(\.isPersonal)
     }
 }

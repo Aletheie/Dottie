@@ -1,6 +1,5 @@
 import Foundation
 
-/// The only place the token lives: in memory, for the life of the app.
 actor TokenSource {
     private var executable: URL?
     private var token: String?
@@ -8,18 +7,18 @@ actor TokenSource {
 
     func current() async throws(GitHubError) -> String {
         if let token { return token }
-        return try await fetched()
+        return try await fetch()
     }
 
-    /// For a caller whose token GitHub refused. If another caller replaced it meanwhile, the new one is used.
-    func refreshed(replacing refused: String) async throws(GitHubError) -> String {
+    /// Another caller may have replaced the refused token already; then the new one is used.
+    func refresh(replacing refused: String) async throws(GitHubError) -> String {
         if token == refused { token = nil }
         return try await current()
     }
 
-    /// A refresh sends several requests at once; the actor lets each of them in while the CLI runs,
-    /// so they share the lookup that is already under way.
-    private func fetched() async throws(GitHubError) -> String {
+    /// A refresh sends several requests at once, and the actor lets each of them in while the CLI runs,
+    /// so they share one lookup.
+    private func fetch() async throws(GitHubError) -> String {
         if let lookup { return try await lookup.value.get() }
         let task = Task { await ask() }
         lookup = task

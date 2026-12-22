@@ -127,13 +127,11 @@ nonisolated enum GraphQLDocuments {
     query Owners { viewer { login organizations(first: 100) { nodes { login name } } } }
     """
 
-    /// Each repository is a field of its own in the releases query and brings up to twenty
-    /// pull requests with a hundred commits each, so the number stays small. A commit's
-    /// `author` is read, not `authors(first:)`: GitHub counts that connection once per commit
-    /// against the rate limit, 122 points a refresh where this costs 2.
+    /// Each repository brings up to twenty pull requests with a hundred commits each.
     static let releaseRepositoryLimit = 6
 
-    /// Repository names travel as variables, never as part of the query text.
+    /// A commit's `author` is read, not `authors(first:)`: GitHub counts that connection once per commit
+    /// against the rate limit, 122 points a refresh where this costs 2.
     static func releases(repositories count: Int) -> String {
         let indexes = 0..<max(1, min(count, releaseRepositoryLimit))
         let variables = indexes.map { "$o\($0): String!, $n\($0): String!" }.joined(separator: ", ")

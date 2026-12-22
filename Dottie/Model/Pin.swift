@@ -1,6 +1,5 @@
 import Foundation
 
-/// An item the user pinned to a list. It stays there after GitHub's answers stop putting it in that list.
 nonisolated struct Pin: Codable, Hashable, Sendable {
     var id: String
     var kind: SectionKind
@@ -34,13 +33,19 @@ nonisolated struct Pin: Codable, Hashable, Sendable {
 
     func keptItem(nowIn current: SectionKind?) -> BoardItem {
         let place = current.map { "now in \($0.sidebarTitle)" } ?? "no longer in this list"
-        var item = BoardItem(
-            id: id, kind: kind, title: title, url: url, repo: repo, number: number,
-            author: author, since: since, updatedAt: updatedAt,
-            labels: [ItemLabel(text: place)]
+        return BoardItem(
+            id: id,
+            kind: kind,
+            title: title,
+            url: url,
+            repo: repo,
+            number: number,
+            author: author,
+            since: since,
+            updatedAt: updatedAt,
+            labels: [ItemLabel(text: place)],
+            isPinned: true,
+            isKeptByPin: true
         )
-        item.isPinned = true
-        item.isKeptByPin = true
-        return item
     }
 }

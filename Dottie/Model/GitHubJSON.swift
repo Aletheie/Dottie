@@ -1,6 +1,6 @@
 import Foundation
 
-/// Drops null elements and elements that fail to decode, instead of failing the whole response.
+/// GitHub sends null for an item the token cannot see, and one bad element must not cost the whole response.
 nonisolated struct LossyArray<Element: Codable & Sendable>: Codable, Sendable {
     var elements: [Element]
 
@@ -33,16 +33,16 @@ nonisolated struct LossyArray<Element: Codable & Sendable>: Codable, Sendable {
     }
 }
 
-/// Decodes successfully from any JSON value, so a bad element can be stepped over.
+/// A failed decode leaves the container where it was, so a bad element is decoded again as this to get past it.
 private nonisolated struct SkippedValue: Decodable {
     init(from decoder: Decoder) throws {}
 }
 
 nonisolated struct Connection<Node: Codable & Sendable>: Codable, Sendable {
-    var nodes: LossyArray<Node>?
+    private var nodes: LossyArray<Node>?
     var totalCount: Int?
 
-    init(_ nodes: [Node] = []) {
+    init(_ nodes: [Node]) {
         self.nodes = LossyArray(nodes)
     }
 
@@ -51,7 +51,7 @@ nonisolated struct Connection<Node: Codable & Sendable>: Codable, Sendable {
 
 nonisolated struct SearchResult<Node: Codable & Sendable>: Codable, Sendable {
     var issueCount: Int?
-    var nodes: LossyArray<Node>?
+    private var nodes: LossyArray<Node>?
 
     init(_ nodes: [Node] = []) {
         self.nodes = LossyArray(nodes)
@@ -60,7 +60,6 @@ nonisolated struct SearchResult<Node: Codable & Sendable>: Codable, Sendable {
 
     var items: [Node] { nodes?.elements ?? [] }
 
-    /// How many GitHub found, which can be more than it returned.
     var total: Int { issueCount ?? items.count }
 }
 
@@ -77,7 +76,7 @@ nonisolated struct GraphQLEnvelope<Payload: Codable & Sendable>: Codable, Sendab
 }
 
 nonisolated enum GitHubJSON {
-    /// GitHub sends ISO 8601 timestamps; a few endpoints add fractional seconds.
+    /// A few of GitHub's endpoints add fractional seconds.
     static func parseDate(_ string: String) -> Date? {
         if let date = try? Date(string, strategy: .iso8601) {
             return date

@@ -1,7 +1,6 @@
 import Foundation
 
-/// The last board, kept on disk to show something right after launch. It holds what the rows show,
-/// which for a mention is a short excerpt. Whole comments and the token are never part of it.
+/// Written to disk, so whole comments and the token must never become part of it.
 nonisolated struct CachedBoard: Codable, Sendable {
     var savedAt: Date
     var scope: OwnerScope

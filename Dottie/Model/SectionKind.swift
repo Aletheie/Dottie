@@ -1,3 +1,4 @@
+/// The raw values are stored in pins and sent in notifications, so a renamed case keeps its old one.
 nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case start = "start"
     case reviewDirect = "reviewDirect"
@@ -82,7 +83,7 @@ nonisolated enum SectionKind: String, CaseIterable, Codable, Sendable, Identifia
         }
     }
 
-    /// Where someone waits for the user in person, so a long wait is marked late.
+    /// Only in these two does someone wait for the user in person.
     var marksLate: Bool {
         self == .reviewDirect || self == .mentions
     }

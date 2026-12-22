@@ -1,8 +1,6 @@
 import Foundation
 
-/// The token comes from the GitHub CLI, so Dottie needs no login flow of its own. It is handed to
-/// the caller and nothing else: never written to disk, never logged, and the CLI's error output
-/// is discarded unread.
+/// The token must never be written to disk or logged, and the CLI's error output is discarded unread.
 nonisolated enum GitHubCLI {
     static let host = "github.com"
 
@@ -21,9 +19,8 @@ nonisolated enum GitHubCLI {
         "GH_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME",
     ]
 
-    /// Built from an allow-list. Token overrides such as `GITHUB_TOKEN` are left out, so Dottie
-    /// always uses the account stored by `gh auth login`, however the app was launched. So is
-    /// anything a debugger or another tool injected, such as `DYLD_INSERT_LIBRARIES`.
+    /// An allow-list keeps out token overrides such as `GITHUB_TOKEN`, so Dottie always uses the account stored
+    /// by `gh auth login`, and anything a debugger or another tool injected, such as `DYLD_INSERT_LIBRARIES`.
     static func environment(from base: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         var environment = base.filter { inheritedVariables.contains($0.key) }
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
@@ -69,7 +66,7 @@ nonisolated enum GitHubCLI {
 
     /// A token goes into a request header, so it must be one line of plain printable characters.
     static func isPlausibleToken(_ token: String) -> Bool {
-        !token.isEmpty && token.count < 1_024 && token.unicodeScalars.allSatisfy { $0.isASCII && $0.value > 0x20 && $0.value < 0x7F }
+        !token.isEmpty && token.count < 1_024 && token.unicodeScalars.allSatisfy { $0.value > 0x20 && $0.value < 0x7F }
     }
 
     private static func run(_ executable: URL, _ arguments: [String]) throws -> Output {
@@ -83,7 +80,6 @@ nonisolated enum GitHubCLI {
         process.standardError = FileHandle.nullDevice
         try process.run()
 
-        // A stuck CLI is stopped after 15 seconds, so it can't stall a refresh for good.
         let processID = process.processIdentifier
         let watchdog = DispatchWorkItem { kill(processID, SIGTERM) }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(15), execute: watchdog)

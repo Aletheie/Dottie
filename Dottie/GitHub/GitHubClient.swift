@@ -3,11 +3,22 @@ import Foundation
 nonisolated struct Fetched<Payload: Sendable>: Sendable {
     var data: Payload
     /// GraphQL can answer with data and errors at once, for example on a missing permission.
-    /// This is the first of those errors.
     var warning: String?
 }
 
 nonisolated struct GitHubClient: Sendable {
+    struct Repository {
+        var owner: String
+        var name: String
+
+        init?(_ nameWithOwner: String) {
+            let parts = nameWithOwner.split(separator: "/", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { return nil }
+            owner = parts[0]
+            name = parts[1]
+        }
+    }
+
     static let endpoint = URL(string: "https://api.github.com/graphql")!
 
     private static let mentionPageSizes = [20, 10, 5]
@@ -16,7 +27,6 @@ nonisolated struct GitHubClient: Sendable {
     private let session: URLSession
 
     init() {
-        // Ephemeral: no cookies, no credentials store and no response cache on disk.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 60
@@ -77,25 +87,19 @@ nonisolated struct GitHubClient: Sendable {
         return try await send(GraphQLDocuments.releases(repositories: asked.count), variables: variables)
     }
 
-    static func repositoriesToAsk(from repositories: [String]) -> [(owner: String, name: String)] {
-        let parts = repositories
-            .map { $0.split(separator: "/", maxSplits: 1).map(String.init) }
-            .filter { $0.count == 2 }
-        return parts.prefix(GraphQLDocuments.releaseRepositoryLimit).map { (owner: $0[0], name: $0[1]) }
+    static func repositoriesToAsk(from repositories: [String]) -> [Repository] {
+        Array(repositories.compactMap(Repository.init).prefix(GraphQLDocuments.releaseRepositoryLimit))
     }
 
     func owners() async throws(GitHubError) -> [RepositoryOwner] {
         let fetched: Fetched<OwnersData> = try await send(GraphQLDocuments.owners, variables: [:])
-        var owners = (fetched.data.viewer?.organizations?.items ?? []).compactMap { organization in
+        let viewer = fetched.data.viewer
+        let organizations = (viewer?.organizations?.items ?? []).compactMap { organization in
             organization.login.map { RepositoryOwner(login: $0, name: organization.name) }
         }
-        if let login = fetched.data.viewer?.login {
-            owners.append(RepositoryOwner(login: login, isPersonal: true))
-        }
-        return owners
+        guard let login = viewer?.login else { return organizations }
+        return organizations + [RepositoryOwner(login: login, isPersonal: true)]
     }
-
-    // MARK: - Transport
 
     private enum Variable: Encodable {
         case string(String)
@@ -115,7 +119,6 @@ nonisolated struct GitHubClient: Sendable {
         var variables: [String: Variable]
     }
 
-    /// Runs off the main actor, so encoding, the network wait and decoding never hold up the UI.
     @concurrent
     private func send<Payload: Codable & Sendable>(
         _ query: String,
@@ -124,17 +127,24 @@ nonisolated struct GitHubClient: Sendable {
         guard let body = try? JSONEncoder().encode(Body(query: query, variables: variables)) else {
             throw .api("The request could not be prepared.")
         }
+        return try Self.fetched(from: await postSignedIn(body))
+    }
 
+    private func postSignedIn(_ body: Data) async throws(GitHubError) -> Reply {
         let token = try await tokens.current()
-        var reply = try await post(body, token: token)
-        if reply.status == 401 {
-            // The token may have been rotated since it was read; fetch it again once.
-            reply = try await post(body, token: try await tokens.refreshed(replacing: token))
-            if reply.status == 401 { throw .notSignedIn }
-        }
-        if [502, 503, 504].contains(reply.status) {
-            throw .timeout
-        }
+        let reply = try await post(body, token: token)
+        guard reply.status == 401 else { return reply }
+
+        // The token may have been rotated since it was read; fetch it again once.
+        let secondReply = try await post(body, token: try await tokens.refresh(replacing: token))
+        guard secondReply.status != 401 else { throw .notSignedIn }
+        return secondReply
+    }
+
+    private static func fetched<Payload: Codable & Sendable>(
+        from reply: Reply
+    ) throws(GitHubError) -> Fetched<Payload> {
+        guard ![502, 503, 504].contains(reply.status) else { throw .timeout }
 
         let isSuccess = (200..<300).contains(reply.status)
         let envelope = try? GitHubJSON.makeDecoder().decode(GraphQLEnvelope<Payload>.self, from: reply.data)
@@ -172,7 +182,8 @@ nonisolated struct GitHubClient: Sendable {
             let (data, response) = try await session.data(for: request)
             let http = response as? HTTPURLResponse
             let status = http?.statusCode ?? 0
-            // A refusal for going too fast says when to come back, or that nothing is left.
+            // GitHub sends 403 for a missing permission too; only a rate limit says when to come back
+            // or that nothing is left.
             let saysWhen = http?.value(forHTTPHeaderField: "Retry-After") != nil
                 || http?.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0"
             return Reply(data: data, status: status, isRateLimited: status == 429 || (status == 403 && saysWhen))
@@ -190,7 +201,7 @@ nonisolated struct GitHubClient: Sendable {
     }
 }
 
-/// Refuses redirects, so the token can never be forwarded to another address.
+/// Following a redirect could forward the token to another address.
 private nonisolated final class RedirectRefuser: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,
@@ -203,10 +214,8 @@ private nonisolated final class RedirectRefuser: NSObject, URLSessionTaskDelegat
     }
 }
 
-private extension GitHubError {
-    /// A timeout or a failed query may succeed with fewer items. A sign-in problem won't,
-    /// and asking again while rate limited only makes the wait longer.
-    var isWorthRetryingSmaller: Bool {
+nonisolated extension GitHubError {
+    fileprivate var isWorthRetryingSmaller: Bool {
         switch self {
         case .timeout, .api: true
         case .cliMissing, .notSignedIn, .rateLimited: false

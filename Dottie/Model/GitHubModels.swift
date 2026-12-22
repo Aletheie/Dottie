@@ -1,16 +1,15 @@
 import Foundation
 
-// Everything is optional on purpose: GitHub can leave out any field,
-// return null nodes, or return empty objects for items the token cannot see.
+// Everything is optional on purpose: GitHub can leave out any field, or return an empty object
+// for an item the token cannot see. A name its schema doesn't have is an alias from `GraphQLDocuments`.
 
-/// A user, an organization or a team: a user has a login, a team only a name.
+/// Also a team, which has a name but no login.
 nonisolated struct UserRef: Codable, Sendable {
     var login: String?
     var name: String?
 }
 
-/// The state of a review or the overall decision. A struct, not an enum,
-/// so a value GitHub adds later still decodes.
+/// A struct, not an enum, so a value GitHub adds later still decodes.
 nonisolated struct ReviewState: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral {
     var rawValue: String
 
@@ -42,7 +41,7 @@ nonisolated struct ActorRef: Codable, Sendable {
     var typename: String?
     var login: String?
 
-    enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey {
         case typename = "__typename"
         case login
     }
@@ -52,9 +51,9 @@ nonisolated struct ActorRef: Codable, Sendable {
     }
 }
 
-/// A comment or a review reduced to who and when. Of a review's text only `note` is kept,
-/// made while decoding: the whole body goes no further, so it never reaches the cache.
-nonisolated struct ActivityNode: Codable, Sendable {
+/// GitHub sends a `body`; only the `note` made from it while decoding is kept,
+/// so the whole text never reaches the cache.
+nonisolated struct ActivityNode: Sendable {
     var author: ActorRef?
     var createdAt: Date?
     var submittedAt: Date?
@@ -62,23 +61,11 @@ nonisolated struct ActivityNode: Codable, Sendable {
     var note: String?
 
     var time: Date? { submittedAt ?? createdAt }
+}
 
+nonisolated extension ActivityNode: Codable {
     private enum CodingKeys: String, CodingKey {
         case author, createdAt, submittedAt, state, note, body
-    }
-
-    init(
-        author: ActorRef? = nil,
-        createdAt: Date? = nil,
-        submittedAt: Date? = nil,
-        state: ReviewState? = nil,
-        note: String? = nil
-    ) {
-        self.author = author
-        self.createdAt = createdAt
-        self.submittedAt = submittedAt
-        self.state = state
-        self.note = note
     }
 
     init(from decoder: Decoder) throws {
@@ -87,7 +74,6 @@ nonisolated struct ActivityNode: Codable, Sendable {
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
         submittedAt = try container.decodeIfPresent(Date.self, forKey: .submittedAt)
         state = try container.decodeIfPresent(ReviewState.self, forKey: .state)
-        // GitHub sends `body`, the cache holds the `note` made from it.
         if let kept = try container.decodeIfPresent(String.self, forKey: .note) {
             note = kept
         } else if author?.isBot != true, let body = try container.decodeIfPresent(String.self, forKey: .body) {
@@ -107,13 +93,12 @@ nonisolated struct ActivityNode: Codable, Sendable {
 
 nonisolated struct PullRequestStub: Codable, Sendable {
     var number: Int?
-    /// OPEN, MERGED or CLOSED, where the query asks for it.
     var state: String?
     var isDraft: Bool?
 }
 
-/// The branch a pull request merges into, with the open pull requests that come out of it.
 nonisolated struct BaseRef: Codable, Sendable {
+    /// GitHub lists here the pull requests that come out of the branch, not those that merge into it.
     var associatedPullRequests: Connection<PullRequestStub>?
 }
 
@@ -170,7 +155,6 @@ nonisolated struct CommentNode: Codable, Sendable {
 nonisolated struct ThreadNode: Codable, Sendable {
     var isResolved: Bool?
     var comments: Connection<CommentNode>?
-    /// Aliases in the follow-ups query: the thread's first and last comment.
     var opener: Connection<ActivityNode>?
     var latest: Connection<ActivityNode>?
 }
@@ -180,8 +164,6 @@ nonisolated struct TimelineNode: Codable, Sendable {
     var requestedReviewer: UserRef?
 }
 
-/// What a pull request, an issue and a conversation share, with one fallback each
-/// for the fields GitHub can leave out.
 nonisolated protocol ListedNode {
     var id: String? { get }
     var number: Int? { get }
@@ -223,8 +205,6 @@ nonisolated struct PullRequestNode: Codable, Sendable, ListedNode {
     var baseRef: BaseRef?
     var mergeStateStatus: String?
     var isInMergeQueue: Bool?
-    /// The rest comes with the follow-ups query; `recentThreads` is its alias for `reviewThreads`
-    /// and `verdicts` the one for `latestOpinionatedReviews`, there with who, when and what they wrote.
     var assignees: Connection<UserRef>?
     var viewerLatestReview: ActivityNode?
     var latestReviews: Connection<ActivityNode>?
@@ -232,8 +212,8 @@ nonisolated struct PullRequestNode: Codable, Sendable, ListedNode {
     var comments: Connection<ActivityNode>?
     var recentThreads: Connection<ThreadNode>?
 
-    /// The newest commit that isn't a merge. Bringing a branch up to date changes nothing
-    /// a reviewer has to look at and answers nobody.
+    /// Merges don't count: bringing a branch up to date changes nothing a reviewer has to look at
+    /// and answers nobody.
     var lastChange: Date? {
         (commits?.items ?? []).compactMap(\.commit).filter { !$0.isMerge }.compactMap(\.committedDate).max()
     }
@@ -251,7 +231,6 @@ nonisolated struct IssueNode: Codable, Sendable, ListedNode {
     var assignees: Connection<UserRef>?
     var labels: Connection<LabelRef>?
     var comments: Connection<ActivityNode>?
-    /// Alias for `closedByPullRequestsReferences`: the pull requests that will close the issue.
     var pulls: Connection<PullRequestStub>?
 }
 
@@ -285,7 +264,6 @@ nonisolated struct FollowUpsData: Codable, Sendable {
     var involved: SearchResult<PullRequestNode>?
     var talked: SearchResult<IssueNode>?
     var mine: SearchResult<PullRequestNode>?
-    /// The user's latest merged pull requests: where their changes may be waiting in a release.
     var merged: SearchResult<PullRequestNode>?
 }
 
@@ -298,7 +276,6 @@ nonisolated struct ReleaseBranch: Codable, Sendable {
     var associatedPullRequests: Connection<PullRequestNode>?
 }
 
-/// One entry per repository asked about, under the alias the query gave it;
 /// nil for a repository GitHub couldn't resolve.
 typealias ReleasesData = [String: ReleaseRepository?]
 

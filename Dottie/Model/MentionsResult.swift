@@ -13,7 +13,6 @@ nonisolated struct MentionHit: Codable, Hashable, Sendable {
     var count: Int
 }
 
-/// Kept between refreshes and in the cache. Of a comment it keeps a short excerpt, never the whole body.
 nonisolated struct MentionsResult: Codable, Hashable, Sendable {
     var hits: [MentionHit] = []
     var truncation: Truncation?

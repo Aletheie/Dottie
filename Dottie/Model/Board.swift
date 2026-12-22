@@ -1,6 +1,6 @@
 nonisolated struct Truncation: Codable, Hashable, Sendable {
-    var shown: Int
-    var total: Int
+    private var shown: Int
+    private var total: Int
 
     init?(shown: Int, total: Int?) {
         guard let total, total > shown else { return nil }
@@ -19,7 +19,7 @@ nonisolated struct Truncation: Codable, Hashable, Sendable {
         // The searches behind the guesses overlap, so their sum isn't a number worth showing.
         case .maybe:
             "Dottie read only the most recently updated conversations you took part in. Others may be missing here."
-        default:
+        case .start, .reviewDirect, .reviewTeam, .assigned, .created:
             "Showing the first \(shown) of \(total)."
         }
     }
@@ -52,7 +52,6 @@ nonisolated struct Board: Hashable, Sendable {
     var picks: [Pick] = []
     var waitingCount = 0
     var hiddenIDs: Set<String> = []
-    /// Owners of the repositories on the board, a fallback for the organization list.
     var ownerLogins: [String] = []
 
     static let empty = Board()
@@ -76,13 +75,12 @@ nonisolated struct Board: Hashable, Sendable {
         allItems.first { $0.id == id }
     }
 
-    /// The repository most of the board is about, which is where a bare "#123" in a note most likely points.
     var mostCommonRepository: String? {
         let counts = Dictionary(allItems.map { ($0.repo, 1) }, uniquingKeysWith: +)
         return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
     }
 
-    /// A stacked pull request that waits for another one isn't counted until its turn comes.
+    /// A stacked pull request doesn't count until the one it builds on is merged.
     func countedItems(in kind: SectionKind) -> [BoardItem] {
         items(in: kind).filter { !$0.mergesAfterParent && !$0.isKeptByPin }
     }

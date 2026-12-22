@@ -12,23 +12,18 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
     var url: URL?
     var repo: String
     var number: Int
-    /// For a mention, whoever wrote the newest unanswered mention.
     var author: String
     var since: Date
     var updatedAt: Date?
     var labels: [ItemLabel] = []
     var isLate = false
     var isDraft = false
-    /// An issue with a pull request already open for it.
     var isInProgress = false
-    /// Someone's words: the newest unanswered mention, or what a reviewer wrote.
     var quote: String?
-    /// Why Dottie guesses that a "Maybe" item is waiting.
     var reason: String?
     var target = MergeTarget.standard
-    /// An open release with the user's commits in it: a review nobody asked for by name.
     var carriesMyChanges = false
-    /// Reviews and checks, where the query behind the item asks GitHub for them.
+    /// nil where the query behind the item doesn't ask GitHub for reviews and checks.
     var state: PRState?
     var isPinned = false
     var isKeptByPin = false
@@ -47,7 +42,7 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
 
     var waitsForTwoApprovals: Bool { (state?.approvalsWanted ?? 1) > 1 }
 
-    /// The value stored when the item is hidden; the item reappears when it changes.
+    /// A hidden item reappears when this changes.
     var hideStamp: Date { updatedAt ?? .distantPast }
 
     func waitingText(now: Date) -> String {
@@ -57,7 +52,7 @@ nonisolated struct BoardItem: Identifiable, Hashable, Sendable {
         case .reviewDirect, .reviewTeam, .mentions: return "waiting \(age)"
         case .needsAuthor where state?.needsOnlyAnswers == true: return "waiting \(age)"
         case .withReviewers: return "idle \(age)"
-        default: return age
+        case .start, .ready, .needsAuthor, .maybe, .drafts, .assigned, .created: return age
         }
     }
 
