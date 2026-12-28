@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dottie-dark-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/dottie-dark.webp">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/dottie-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/dottie-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/dottie-light-still.webp">
     <img src="docs/dottie-light.webp" width="232" alt="Dottie">
   </picture>
@@ -38,8 +38,8 @@ Every card has a die. The longer the card has been waiting, the more dots the di
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dice-dark-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/dice-dark.webp">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/dice-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/dice-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/dice-light-still.webp">
     <img src="docs/dice-light.webp" width="832" alt="Six dice with the time written under them. One dot is just now, two dots are 1 hour, three dots 4 hours, four dots 1 day, five dots 3 days, six dots 7 days. The last two are red. The longer a die has been waiting, the more it taps and jumps.">
   </picture>
@@ -59,8 +59,8 @@ Waiting moves a card up. A review passes an answer after one day and a merge aft
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/queue-dark-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/queue-dark.webp">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/queue-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/queue-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/queue-light-still.webp">
     <img src="docs/queue-light.webp" width="832" alt="Three cards in a row: 1 Merge, 2 Answer, 3 Review. After a day the review jumps over the answer. After three days it turns red and jumps over the merge to the first place.">
   </picture>
@@ -84,8 +84,8 @@ Notifications tell you about new review requests, mentions, and releases that ha
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/reads-dark-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/reads-dark.webp">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/reads-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/reads-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/reads-light-still.webp">
     <img src="docs/reads-light.webp" width="832" alt="Reads 4, writes 0.">
   </picture>
@@ -152,8 +152,8 @@ xcodebuild test -scheme Dottie -destination 'platform=macOS'
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/asleep-dark-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/asleep-dark.webp">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/asleep-dark.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/asleep-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/asleep-light-still.webp">
     <img src="docs/asleep-light.webp" width="240" alt="A die with one dot, asleep.">
   </picture>
