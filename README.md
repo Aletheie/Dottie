@@ -1,6 +1,3 @@
-
-
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dottie-dark-still.webp">
@@ -12,12 +9,9 @@
   What to jump on right now.
 </p>
 
-[<!-- VIDEO URL HERE: paste the link over this whole line
-](https://github.com/user-attachments/assets/da649a92-1f25-4b9f-aa10-93fb95412cb2
-)
-<p align="center"><sub>40 seconds, better with the sound on.</sub></p>
+https://github.com/user-attachments/assets/da649a92-1f25-4b9f-aa10-93fb95412cb2
 
-<!-- end of the video -->
+<p align="center"><sub>40 seconds, better with the sound on.</sub></p>
 
 Dottie is a Mac app that shows what on GitHub is waiting for you: reviews people asked you for, mentions you haven't answered, and your own pull requests that can be merged or need a fix. It sorts them by whose move it is and puts the five to start with on one page.
 
