@@ -1,42 +1,128 @@
-# Dottie
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/dottie-dark.webp">
+    <img src="docs/dottie-light.webp" width="232" alt="Dottie">
+  </picture>
+  <br>
+  What to jump on right now.
+</p>
 
-A Mac app that shows what on GitHub is waiting on you: review requests, unanswered mentions, and your own pull requests that are ready to merge or need a fix. It lives in the menu bar and in one window.
+<!-- VIDEO URL HERE: paste the link over this whole line
 
-## What it needs
+<p align="center"><sub>40 seconds, better with the sound on.</sub></p>
 
-- macOS 27.2 or later, and Xcode 27 to build it.
-- The [GitHub CLI](https://cli.github.com), signed in: `gh auth login`.
+<!-- end of the video -->
 
-Dottie has no login of its own. It shows the account `gh` is signed in to.
+Dottie is a Mac app that shows what on GitHub is waiting for you: reviews people asked you for, mentions you haven't answered, and your own pull requests that can be merged or need a fix. It sorts them by whose move it is and puts the five to start with on one page.
 
-## How it talks to GitHub
+It has one window and a place in the menu bar, where <picture><source media="(prefers-color-scheme: dark)" srcset="docs/menubar-dark.webp"><img src="docs/menubar-light.webp" height="18" align="absmiddle" alt="the mark with a 9 next to it"></picture> means that nine things are waiting for you. It reads GitHub through the [GitHub CLI](https://cli.github.com) you are already signed in to, and it never writes to it. There is no download yet, but [building it](#build-it) takes four commands.
 
-- It only reads. Everything is a GraphQL query to `https://api.github.com/graphql`; there is no mutation in the code, and a test checks that.
-- It gets the token by running `gh auth token` and keeps it in memory. The token is never written to disk or to a log.
-- By default it refreshes every 15 minutes, and when you come back to it after five minutes or more. One refresh is four requests and costs about 70 of the 5,000 rate-limit points GitHub gives an account per hour.
-- App Sandbox is off, because a sandboxed app can't run `gh`.
+## Start here
 
-## What it keeps on this Mac
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.webp">
+    <img src="docs/window-light.webp" width="832" alt="The window of Dottie, filled with made-up work. The sidebar has the groups Your move, Their move and Issues. The page has four counts at the top and five numbered cards below them: two reviews for a release, a review that has waited three days, a merge, and a comment to answer.">
+  </picture>
+</p>
 
-- `~/Library/Caches/com.annajungmannova.Dottie/board.json`: the last board, so there is something to show right after launch. It holds titles, authors and short excerpts: of each unanswered mention, and of what reviewers wrote on your own pull requests. Whole comments and the token are never in it. Only your user can read the file.
-- `~/Library/Application Support/com.annajungmannova.Dottie/notes.json`: the notes you wrote in the Notes panel. A ticked note is deleted a day later. Only your user can read the file.
-- Your settings, the list of items you hid, the items you pinned and the pull requests you hold back for a second approval, in the app's defaults.
+The first page has up to five cards, in the order to do them. Each one says what to do and why it's there. Double-click a card and it opens on GitHub.
 
-## Build and test
+Everything else is in the sidebar. *Your move* is what waits for you. *Their move* is what you can leave alone for now: your drafts, and pull requests that are with their reviewers. If one sits with its reviewers for three days and nothing happens, Dottie marks it "idle, worth a nudge". Issues you opened or are assigned to have a group of their own.
 
-Open `Dottie.xcodeproj` and run the `Dottie` scheme, or from a shell:
+*Maybe* holds what it can't be sure about, such as a reply after your comment or new commits after your review. The number in the menu bar leaves those out, and also the reviews your whole team was asked for.
+
+## How long it has been waiting
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dice-dark-still.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/dice-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/dice-light-still.webp">
+    <img src="docs/dice-light.webp" width="832" alt="Six dice. One dot is new, two dots an hour, three dots four hours, four dots a day, five dots three days, six dots seven days. The last two are red.">
+  </picture>
+</p>
+
+Every card has a die, and its dots tell you how long the card has been waiting. After two days, a review or a mention turns red.
+
+## What goes first
+
+1. Releases: anything that goes into a release branch or comes out of one
+2. Merge what is approved and has no failing checks, conflicts or open comments
+3. Answer comments, when that is all your pull request still needs
+4. Review what you were asked to
+5. Fix requested changes, then failing checks and conflicts
+6. Reply to mentions
+7. Take a look at what your whole team was asked to review
+
+Waiting moves a card up. A review passes an answer after one day and a merge after two and a half. A mention passes both after five. A team review never passes any of them.
+
+A release branch is one that starts with `release/`. You can change the prefix in Settings, or turn the rule off. On a day when nothing waits for you, Dottie suggests up to three issues you're assigned to.
+
+## Working with the cards
+
+The arrow keys move over the cards, <kbd>Return</kbd> opens one on GitHub, and <kbd>Delete</kbd> hides it until something on it changes. <kbd>⌘</kbd> <kbd>F</kbd> filters, <kbd>⌘</kbd> <kbd>R</kbd> refreshes.
+
+Right-click a card to pin it, and it stays on its list until you unpin it. The same menu can hold back a pull request of yours until it has two approvals.
+
+<kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> opens your notes. Paste a list there and every point becomes a line to tick off, with `#123` turned into a link.
+
+Notifications tell you about new review requests, mentions, and releases that have your changes in them.
+
+## What it reads and what it keeps
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/reads-dark.webp">
+    <img src="docs/reads-light.webp" width="832" alt="Reads 4, writes 0.">
+  </picture>
+</p>
+
+One refresh is four GraphQL queries to `api.github.com` and costs about 70 of the 5,000 points GitHub gives you per hour. By default there is one every 15 minutes. The code has no mutation in it, and [a test](DottieTests/GraphQLDocumentsTests.swift) fails if one gets in.
+
+Dottie has no login of its own. It gets the token by running `gh auth token`, keeps it in memory, and never writes it to disk or to a log. App Sandbox is off, because a sandboxed app can't run `gh`.
+
+On your Mac it keeps:
+
+- the last board, so there is something to show right after launch. It holds titles, authors, and short excerpts of mentions and of what reviewers wrote on your pull requests. The file is `~/Library/Caches/com.annajungmannova.Dottie/board.json`.
+- your notes, in `~/Library/Application Support/com.annajungmannova.Dottie/notes.json`. A ticked one is deleted a day later.
+- your settings, and what you hid, pinned or hold back for a second approval, in the app's defaults.
+
+Only your user can read the two files.
+
+## Build it
+
+You need macOS 27.2 or later, Xcode 27, and the GitHub CLI signed in with `gh auth login`.
 
 ```sh
-xcodebuild test -project Dottie.xcodeproj -scheme Dottie -destination 'platform=macOS'
+git clone https://github.com/Aletheie/Dottie.git
+cd Dottie
+xcodebuild -scheme Dottie -configuration Release -derivedDataPath dist/build build
+cp -R dist/build/Build/Products/Release/Dottie.app /Applications/
 ```
 
-There are no third-party dependencies.
+If `xcodebuild` says that it requires Xcode, run `sudo xcode-select -s /Applications/Xcode.app` first. To have Dottie launch at login, turn that on in its Settings.
+
+To look around before you let it near your GitHub, start a debug build with `-demo`. It shows the board from the picture above and makes no requests.
+
+```sh
+xcodebuild -scheme Dottie -derivedDataPath dist/build build
+open dist/build/Build/Products/Debug/Dottie.app --args -demo
+```
 
 ## Where things are
 
-- `Dottie/GitHub`: the queries, the client, and the call to `gh`.
-- `Dottie/Model`: what GitHub returns, what the board shows, and what the app stores (notes, pins, the cached board).
-- `Dottie/Logic`: functions that turn GitHub's answers into the board, work with the notes, and move through the card grid with the keyboard. No network and no UI.
-- `Dottie/App`: the app's state, settings, cache, notes file and notifications.
-- `Dottie/Views`: the window, the Notes panel, the menu bar, Settings and the About window.
-- `DottieTests`: the tests, most of them for `Dottie/Logic`.
+| Folder | What is in it |
+| :-- | :-- |
+| [`Dottie/GitHub`](Dottie/GitHub) | The queries, the client, and the call to `gh` |
+| [`Dottie/Model`](Dottie/Model) | What GitHub returns, what the board shows, what the app stores |
+| [`Dottie/Logic`](Dottie/Logic) | Turns GitHub's answers into the board, without network or UI |
+| [`Dottie/App`](Dottie/App) | State, settings, the cache, the notes file, notifications |
+| [`Dottie/Views`](Dottie/Views) | The window, Notes, the menu bar, Settings, the About window |
+| [`DottieTests`](DottieTests) | The tests, most of them for `Dottie/Logic` |
+
+There are no third-party dependencies. Run the tests with:
+
+```sh
+xcodebuild test -scheme Dottie -destination 'platform=macOS'
+```
