@@ -82,16 +82,18 @@ Notifications tell you about new review requests, mentions, and releases that ha
 
 ## What it reads and what it keeps
 
+One refresh is four GraphQL queries to `api.github.com`. None of them changes anything on GitHub:
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/reads-dark.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/reads-dark-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/reads-light-still.webp">
-    <img src="docs/reads-light.webp" width="832" alt="Reads 4, writes 0.">
+    <img src="docs/reads-light.webp" width="480" alt="Two cards: 4 reads each refresh, 0 writes ever. The 4 counts up again from 0. A 1 tries to push the other 0 away, and the card shakes its head.">
   </picture>
 </p>
 
-One refresh is four GraphQL queries to `api.github.com` and costs about 70 of the 5,000 points GitHub gives you per hour. By default there is one every 15 minutes. The code has no mutation in it, and [a test](DottieTests/GraphQLDocumentsTests.swift) fails if one gets in.
+The code has no mutation in it, and [a test](DottieTests/GraphQLDocumentsTests.swift) fails if one gets in. A refresh costs about 70 of the 5,000 points GitHub gives you per hour, and by default there is one every 15 minutes.
 
 Dottie has no login of its own. It gets the token by running `gh auth token`, keeps it in memory, and never writes it to disk or to a log. App Sandbox is off, because a sandboxed app can't run `gh`.
 
