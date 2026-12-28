@@ -1,3 +1,6 @@
+
+
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dottie-dark-still.webp">
@@ -9,8 +12,9 @@
   What to jump on right now.
 </p>
 
-<!-- VIDEO URL HERE: paste the link over this whole line
-
+[<!-- VIDEO URL HERE: paste the link over this whole line
+](https://github.com/user-attachments/assets/da649a92-1f25-4b9f-aa10-93fb95412cb2
+)
 <p align="center"><sub>40 seconds, better with the sound on.</sub></p>
 
 <!-- end of the video -->
