@@ -1,6 +1,8 @@
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dottie-dark-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/dottie-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/dottie-light-still.webp">
     <img src="docs/dottie-light.webp" width="232" alt="Dottie">
   </picture>
   <br>
@@ -15,7 +17,7 @@
 
 Dottie is a Mac app that shows what on GitHub is waiting for you: reviews people asked you for, mentions you haven't answered, and your own pull requests that can be merged or need a fix. It sorts them by whose move it is and puts the five to start with on one page.
 
-It has one window and a place in the menu bar, where <picture><source media="(prefers-color-scheme: dark)" srcset="docs/menubar-dark.webp"><img src="docs/menubar-light.webp" height="18" align="absmiddle" alt="the mark with a 9 next to it"></picture> means that nine things are waiting for you. It reads GitHub through the [GitHub CLI](https://cli.github.com) you are already signed in to, and it never writes to it. There is no download yet, but [building it](#build-it) takes four commands.
+It has one window and a place in the menu bar, where <picture><source media="(prefers-color-scheme: dark)" srcset="docs/menubar-dark.webp"><img src="docs/menubar-light.webp" height="18" align="absmiddle" alt="the mark with a 9 next to it"></picture> means that nine things are waiting for you. It reads GitHub through the [GitHub CLI](https://cli.github.com) you are already signed in to, and it never writes to it. You can [download Dottie](#install-it) or [build it yourself](#build-it).
 
 ## Start here
 
@@ -34,16 +36,16 @@ Everything else is in the sidebar. *Your move* is what waits for you. *Their mov
 
 ## How long it has been waiting
 
+Every card has a die. The longer the card has been waiting, the more dots the die shows, up to six after a week. After two days, a review or a mention turns red. In the app the dice sit still.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/dice-dark-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/dice-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/dice-light-still.webp">
-    <img src="docs/dice-light.webp" width="832" alt="Six dice. One dot is new, two dots an hour, three dots four hours, four dots a day, five dots three days, six dots seven days. The last two are red.">
+    <img src="docs/dice-light.webp" width="832" alt="Six dice with the time written under them. One dot is just now, two dots are 1 hour, three dots 4 hours, four dots 1 day, five dots 3 days, six dots 7 days. The last two are red. The longer a die has been waiting, the more it taps and jumps.">
   </picture>
 </p>
-
-Every card has a die, and its dots tell you how long the card has been waiting. After two days, a review or a mention turns red.
 
 ## What goes first
 
@@ -55,7 +57,18 @@ Every card has a die, and its dots tell you how long the card has been waiting. 
 6. Reply to mentions
 7. Take a look at what your whole team was asked to review
 
-Waiting moves a card up. A review passes an answer after one day and a merge after two and a half. A mention passes both after five. A team review never passes any of them.
+Waiting moves a card up. A review passes an answer after one day and a merge after two and a half:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/queue-dark-still.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/queue-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/queue-light-still.webp">
+    <img src="docs/queue-light.webp" width="832" alt="Three cards in a row: 1 Merge, 2 Answer, 3 Review. After a day the review jumps over the answer. After three days it turns red and jumps over the merge to the first place.">
+  </picture>
+</p>
+
+A mention passes both after five days. A team review never passes any of them.
 
 A release branch is one that starts with `release/`. You can change the prefix in Settings, or turn the rule off. On a day when nothing waits for you, Dottie suggests up to three issues you're assigned to.
 
@@ -73,7 +86,9 @@ Notifications tell you about new review requests, mentions, and releases that ha
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/reads-dark-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/reads-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/reads-light-still.webp">
     <img src="docs/reads-light.webp" width="832" alt="Reads 4, writes 0.">
   </picture>
 </p>
@@ -90,9 +105,19 @@ On your Mac it keeps:
 
 Only your user can read the two files.
 
+## Install it
+
+You need a Mac with Apple silicon, macOS 27.2 or later, and the GitHub CLI signed in with `gh auth login`.
+
+1. Download the `.dmg` from the [latest release](https://github.com/Aletheie/Dottie/releases/latest), open it and drag Dottie into Applications.
+2. Open Dottie. macOS stops it the first time, because Apple hasn't checked the app.
+3. Go to System Settings > Privacy & Security, scroll down to Security and click *Open Anyway*. The button is there for about an hour after the first try.
+
+To have Dottie launch at login, turn that on in its Settings.
+
 ## Build it
 
-You need macOS 27.2 or later, Xcode 27, and the GitHub CLI signed in with `gh auth login`.
+You need all of the above, and Xcode 27.
 
 ```sh
 git clone https://github.com/Aletheie/Dottie.git
@@ -101,7 +126,7 @@ xcodebuild -scheme Dottie -configuration Release -derivedDataPath dist/build bui
 cp -R dist/build/Build/Products/Release/Dottie.app /Applications/
 ```
 
-If `xcodebuild` says that it requires Xcode, run `sudo xcode-select -s /Applications/Xcode.app` first. To have Dottie launch at login, turn that on in its Settings.
+If `xcodebuild` says that it requires Xcode, run `sudo xcode-select -s /Applications/Xcode.app` first.
 
 To look around before you let it near your GitHub, start a debug build with `-demo`. It shows the board from the picture above and makes no requests.
 
@@ -126,3 +151,14 @@ There are no third-party dependencies. Run the tests with:
 ```sh
 xcodebuild test -scheme Dottie -destination 'platform=macOS'
 ```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/asleep-dark-still.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/asleep-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/asleep-light-still.webp">
+    <img src="docs/asleep-light.webp" width="240" alt="A die with one dot, asleep.">
+  </picture>
+  <br>
+  <sub>Nothing is waiting for you. All clear.</sub>
+</p>
